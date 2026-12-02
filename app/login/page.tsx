@@ -13,8 +13,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   try {
     const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) redirect("/dashboard");
+    const { data } = await supabase.auth.getSession();
+    if (data.session?.user) redirect("/dashboard");
   } catch (error) {
     if (error && typeof error === "object" && "digest" in error) throw error;
   }

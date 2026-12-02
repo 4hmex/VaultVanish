@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ChartNoAxesCombined } from "lucide-react";
 import { CategoryBarChart, CategoryPieChart, DailyTrendChart } from "@/components/charts";
+import { DateField } from "@/components/form-fields";
+import { CategoryTag } from "@/components/metadata-badges";
 import { EmptyState, PageHeading, StatCard } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
 import { categoryStats, dailySeries, sumPaise, type ExpenseRow } from "@/lib/calculations";
 import { addDays, currency, dateLabel, monthRange, periodBounds, todayKolkata } from "@/lib/format";
 
@@ -54,7 +56,7 @@ function url(period: string, date: string, category: string, from: string, to: s
 
 export default async function AnalyticsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const period = ["daily", "weekly", "monthly", "yearly", "custom"].includes(one(p.period)) ? one(p.period) : "monthly";
   const date = valid(one(p.date)) ? one(p.date) : todayKolkata();
   const selectedCategory = one(p.category);
@@ -130,7 +132,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         }
       />
 
-      <div className="mb-3 flex flex-wrap gap-1.5">
+      <div className="mb-3 flex flex-wrap gap-2">
         {["daily", "weekly", "monthly", "yearly", "custom"].map((item) => {
           const qs = new URLSearchParams({ period: item, date });
           if (selectedCategory) qs.set("category", selectedCategory);
@@ -138,10 +140,10 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
             <Link
               key={item}
               href={`/analytics?${qs.toString()}`}
-              className={`rounded-xl border px-3 py-2 text-xs font-medium transition ${
+              className={`btn btn-sm ${
                 period === item
-                  ? "border-[#80e6c1]/40 bg-[#163128] text-[#9ae9cc]"
-                  : "border-white/[.08] bg-[#101519]/80 text-[#919ca3] hover:text-white"
+                  ? "border-[#79e4bd]/45 bg-[#79e4bd]/15 text-[#9ef0d1]"
+                  : "btn-ghost"
               }`}
             >
               {item[0].toUpperCase() + item.slice(1)}
@@ -150,11 +152,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
         })}
       </div>
 
-      <section className="panel mb-4 p-3.5 sm:p-4">
-        <form method="get" className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6">
-          <label className="label !mb-0">
-            Period
-            <select className="field mt-1.5" name="period" defaultValue={period}>
+      <section className="panel mb-4 p-4 sm:p-5">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="block">
+            <span className="label">Period</span>
+            <select className="field" name="period" defaultValue={period}>
               {["daily", "weekly", "monthly", "yearly", "custom"].map((x) => (
                 <option key={x} value={x}>
                   {x[0].toUpperCase() + x.slice(1)}
@@ -162,21 +164,13 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               ))}
             </select>
           </label>
-          <label className="label !mb-0">
-            Anchor date
-            <input className="field mt-1.5" name="date" type="date" defaultValue={date} />
+          <label className="block">
+            <span className="label">Anchor date</span>
+            <DateField name="date" defaultValue={date} aria-label="Anchor date" />
           </label>
-          <label className="label !mb-0">
-            From
-            <input className="field mt-1.5" name="from" type="date" defaultValue={period === "custom" ? selectedRange.start : ""} />
-          </label>
-          <label className="label !mb-0">
-            To
-            <input className="field mt-1.5" name="to" type="date" defaultValue={period === "custom" ? selectedRange.end : ""} />
-          </label>
-          <label className="label !mb-0">
-            Category
-            <select className="field mt-1.5" name="category" defaultValue={selectedCategory}>
+          <label className="block">
+            <span className="label">Category</span>
+            <select className="field" name="category" defaultValue={selectedCategory}>
               <option value="">All categories</option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -185,10 +179,20 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
               ))}
             </select>
           </label>
-          <button className="btn btn-primary self-end">
-            <ChartNoAxesCombined size={14} />
-            Update charts
-          </button>
+          <label className="block">
+            <span className="label">From (custom)</span>
+            <DateField name="from" defaultValue={period === "custom" ? selectedRange.start : ""} aria-label="From date" />
+          </label>
+          <label className="block">
+            <span className="label">To (custom)</span>
+            <DateField name="to" defaultValue={period === "custom" ? selectedRange.end : ""} aria-label="To date" />
+          </label>
+          <div className="flex items-end">
+            <button className="btn btn-primary w-full">
+              <ChartNoAxesCombined size={14} />
+              Update charts
+            </button>
+          </div>
         </form>
         <p className="mt-3 text-[10px] text-[#77837e]">
           Showing {title}. Earlier comparison: {dateLabel(previousStart, { day: "numeric", month: "short" })} –{" "}
@@ -277,14 +281,11 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                     return (
                       <tr key={item.name}>
                         <td>
-                          <span className="flex items-center gap-2">
-                            <i className="h-2 w-2 rounded-full" style={{ background: item.color }} />
-                            {item.name}
-                          </span>
+                          <CategoryTag name={item.name} color={item.color} />
                         </td>
-                        <td>{currency(item.total)}</td>
-                        <td>{currency(old?.total ?? 0)}</td>
-                        <td>
+                        <td className="font-semibold tabular-nums">{currency(item.total)}</td>
+                        <td className="tabular-nums">{currency(old?.total ?? 0)}</td>
+                        <td className="tabular-nums">
                           {item.change === null ? (
                             <span className="text-[#71807a]">No prior activity</span>
                           ) : (
@@ -294,7 +295,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
                             </span>
                           )}
                         </td>
-                        <td>{currency(item.averageDaily)}</td>
+                        <td className="tabular-nums">{currency(item.averageDaily)}</td>
                       </tr>
                     );
                   })}

@@ -2,8 +2,10 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowLeftRight, ArrowUpRight, CalendarDays, CheckCircle2 } from "lucide-react";
 import { deleteDebt, deleteRepayment, saveRepayment } from "@/app/actions";
 import { DebtEditor } from "@/components/debt-editor";
+import { DateField, MoneyInput, SubmitButton } from "@/components/form-fields";
+import { DateTag } from "@/components/metadata-badges";
 import { ConfirmButton, EmptyState, Flash, PageHeading, StatCard } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
 import { currency, dateLabel, todayKolkata } from "@/lib/format";
 
 type Params = Record<string, string | string[] | undefined>;
@@ -33,7 +35,7 @@ function validDate(v: string) {
 
 export default async function DebtsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const direction = one(p.direction) === "borrowed" ? "borrowed" : "lent";
   const q = one(p.q).trim().slice(0, 100);
   const from = validDate(one(p.from));
@@ -97,46 +99,64 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
         <StatCard label="Repayments made" value={currency(made)} sub="Against money borrowed" />
       </section>
 
-      <section className="mt-4 rounded-xl border border-[#80e6c1]/10 bg-[#10201b]/65 p-4">
+      <section className="mt-4 rounded-2xl border border-[#80e6c1]/15 bg-[#0f211c]/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="eyebrow mb-1">Net outstanding debt position</p>
-            <p className="text-xl font-semibold">{currency(lentOutstanding - borrowedOutstanding)}</p>
-            <p className="mt-1 text-[10px] text-[#7f8c86]">Money still owed to you minus money you still owe.</p>
+            <p className="text-xl font-bold tracking-tight tabular-nums">{currency(lentOutstanding - borrowedOutstanding)}</p>
+            <p className="mt-1 text-[11px] text-[#7f8c86]">Money still owed to you minus money you still owe.</p>
           </div>
           <ArrowLeftRight size={19} className="text-[#84dcb9]" />
         </div>
       </section>
 
-      <div className="mt-5 flex gap-2 border-b border-white/[.07]">
+      <div className="mt-5 flex gap-2 border-b border-white/[.08]">
         <Link
           href={`/debts?direction=lent${filterQuery ? `&${filterQuery}` : ""}`}
-          className={`border-b-2 px-3 py-3 text-xs font-medium ${
-            direction === "lent" ? "border-[#7fe3bf] text-[#a1ebcf]" : "border-transparent text-[#78837f]"
+          className={`border-b-2 px-3 py-3 text-xs font-semibold transition ${
+            direction === "lent" ? "border-[#7fe3bf] text-[#a1ebcf]" : "border-transparent text-[#78837f] hover:text-white"
           }`}
         >
           Money lent
         </Link>
         <Link
           href={`/debts?direction=borrowed${filterQuery ? `&${filterQuery}` : ""}`}
-          className={`border-b-2 px-3 py-3 text-xs font-medium ${
-            direction === "borrowed" ? "border-[#7fe3bf] text-[#a1ebcf]" : "border-transparent text-[#78837f]"
+          className={`border-b-2 px-3 py-3 text-xs font-semibold transition ${
+            direction === "borrowed" ? "border-[#7fe3bf] text-[#a1ebcf]" : "border-transparent text-[#78837f] hover:text-white"
           }`}
         >
           Money borrowed
         </Link>
       </div>
 
-      <form method="get" className="my-4 grid gap-2 sm:grid-cols-[1fr_170px_170px_auto]">
-        <input type="hidden" name="direction" value={direction} />
-        <input className="field" name="q" placeholder="Search by person" defaultValue={q} />
-        <input className="field" name="from" type="date" aria-label="From date" defaultValue={from} />
-        <input className="field" name="to" type="date" aria-label="To date" defaultValue={to} />
-        <button className="btn btn-primary">
-          <CalendarDays size={14} />
-          Filter records
-        </button>
-      </form>
+      <section className="panel my-4 p-4">
+        <form method="get" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_auto] lg:items-end">
+          <input type="hidden" name="direction" value={direction} />
+          <label className="block">
+            <span className="label">Person</span>
+            <input className="field" name="q" placeholder="Search by person" defaultValue={q} />
+          </label>
+          <label className="block">
+            <span className="label">From date</span>
+            <DateField name="from" aria-label="From date" defaultValue={from} />
+          </label>
+          <label className="block">
+            <span className="label">To date</span>
+            <DateField name="to" aria-label="To date" defaultValue={to} />
+          </label>
+          <div className="flex items-center gap-2">
+            {(q || from || to) && (
+              <Link href={`/debts?direction=${direction}`} className="btn btn-ghost">
+                Clear
+              </Link>
+            )}
+            <button className="btn btn-primary">
+              <CalendarDays size={14} />
+              Filter records
+            </button>
+          </div>
+        </form>
+      </section>
 
       {!rows.length ? (
         <EmptyState
@@ -161,26 +181,33 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="text-sm font-semibold text-[#e8efea]">{debt.person_name}</h2>
+                      <h2 className="text-base font-bold tracking-tight text-[#e8efea]">{debt.person_name}</h2>
                       <span
-                        className={`rounded-full border px-2 py-0.5 text-[9px] ${
+                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
                           remaining === 0
-                            ? "border-[#80e6c1]/20 bg-[#16342a] text-[#a3e8ca]"
+                            ? "border-[#80e6c1]/25 bg-[#16342a] text-[#a3e8ca]"
                             : overdue
-                              ? "border-[#ee948c]/25 bg-[#3b1e1c] text-[#f1a59d]"
-                              : "border-white/[.08] bg-white/[.03] text-[#9ba6a1]"
+                              ? "border-[#ee948c]/30 bg-[#3b1e1c] text-[#f1a59d]"
+                              : "border-white/[.09] bg-white/[.04] text-[#9ba6a1]"
                         }`}
                       >
                         {remaining === 0 ? "Settled" : overdue ? "Overdue" : "Open"}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-[10px] text-[#7c8883]">
-                      {direction === "lent" ? "Lent" : "Borrowed"} {dateLabel(debt.transaction_date, { day: "numeric", month: "short", year: "numeric" })}
-                      {debt.expected_repayment_date
-                        ? ` · Due ${dateLabel(debt.expected_repayment_date, { day: "numeric", month: "short", year: "numeric" })}`
-                        : " · No due date set"}
-                    </p>
-                    {debt.notes && <p className="mt-2 max-w-2xl text-xs leading-5 text-[#9ca8a2]">{debt.notes}</p>}
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <DateTag
+                        prefix={direction === "lent" ? "Lent" : "Borrowed"}
+                        label={dateLabel(debt.transaction_date, { day: "numeric", month: "short", year: "numeric" })}
+                      />
+                      {debt.expected_repayment_date && (
+                        <DateTag
+                          prefix="Due"
+                          tone={overdue ? "danger" : "accent"}
+                          label={dateLabel(debt.expected_repayment_date, { day: "numeric", month: "short", year: "numeric" })}
+                        />
+                      )}
+                    </div>
+                    {debt.notes && <p className="mt-2.5 max-w-2xl text-xs leading-5 text-[#9ca8a2]">{debt.notes}</p>}
                   </div>
 
                   <div className="grid grid-cols-3 gap-2 sm:min-w-[360px] sm:gap-3">
@@ -192,8 +219,8 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
 
                 <div className="mt-4 border-t border-white/[.06] pt-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-3">
-                      <Link href={`${returnTo}&edit=${debt.id}`} className="text-[11px] text-[#88e2c0] hover:underline">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link href={`${returnTo}&edit=${debt.id}`} className="btn btn-xs">
                         Edit details
                       </Link>
                       {remaining > 0 && (
@@ -204,7 +231,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
                           <input type="hidden" name="notes" value="Full settlement" />
                           <input type="hidden" name="return_to" value={returnTo} />
                           <ConfirmButton
-                            className="inline-flex items-center gap-1 text-[11px] text-[#a5edd1] hover:underline"
+                            className="btn btn-xs border-[#79e4bd]/30 bg-[#79e4bd]/12 text-[#a5edd1]"
                             message={`Mark ${debt.person_name}’s remaining balance of ${currency(remaining)} as settled today?`}
                           >
                             <CheckCircle2 size={12} />
@@ -216,7 +243,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
                         <input type="hidden" name="id" value={debt.id} />
                         <input type="hidden" name="return_to" value={returnTo} />
                         <ConfirmButton
-                          className="text-[11px] text-[#e99a93] hover:underline"
+                          className="btn btn-danger btn-xs"
                           message={`Delete the debt record for ${debt.person_name}? Its repayment history will also be deleted.`}
                         >
                           Delete
@@ -226,96 +253,103 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
                   </div>
 
                   <details className="mt-3">
-                    <summary className="cursor-pointer list-none text-[11px] text-[#89dec0]">
+                    <summary className="btn btn-ghost btn-xs inline-flex list-none">
                       Repayments ({paidForDebt.length}) <span>⌄</span>
                     </summary>
                     <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                      <div className="rounded-xl border border-white/[.06] bg-black/10 p-3">
-                        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#87938e]">Repayment history</p>
+                      <div className="rounded-xl border border-white/[.06] bg-black/15 p-3.5">
+                        <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#87938e]">Repayment history</p>
                         {paidForDebt.length ? (
                           <div className="divide-y divide-white/[.05]">
                             {paidForDebt.map((r) => (
                               <div key={r.id} className="py-2.5">
                                 <div className="flex items-center justify-between gap-2">
                                   <div className="min-w-0">
-                                    <p className="text-xs font-medium text-[#dce5df]">{currency(r.amount_paise)}</p>
-                                    <p className="mt-0.5 text-[10px] text-[#74817b]">
-                                      {dateLabel(r.repayment_date, { day: "numeric", month: "short", year: "numeric" })}
-                                      {r.notes ? ` · ${r.notes}` : ""}
-                                    </p>
+                                    <p className="text-sm font-semibold text-[#e6eeea] tabular-nums">{currency(r.amount_paise)}</p>
+                                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                                      <DateTag label={dateLabel(r.repayment_date, { day: "numeric", month: "short", year: "numeric" })} />
+                                      {r.notes && <span className="text-[11px] text-[#83918b]">{r.notes}</span>}
+                                    </div>
                                   </div>
                                   <form action={deleteRepayment}>
                                     <input type="hidden" name="id" value={r.id} />
                                     <input type="hidden" name="return_to" value={returnTo} />
                                     <ConfirmButton
-                                      className="text-[10px] text-[#e89c94] hover:underline"
+                                      className="btn btn-danger btn-xs"
                                       message="Delete this repayment record? The outstanding balance will be recalculated."
                                     >
                                       Delete
                                     </ConfirmButton>
                                   </form>
                                 </div>
-                                <details className="mt-1.5">
-                                  <summary className="cursor-pointer text-[10px] text-[#89dec0]">Edit repayment</summary>
-                                  <form action={saveRepayment} className="mt-2 grid gap-2 rounded-lg border border-white/[.08] bg-[#0c1114] p-2.5">
+                                <details className="mt-2">
+                                  <summary className="btn btn-ghost btn-xs inline-flex list-none">Edit repayment</summary>
+                                  <form action={saveRepayment} className="mt-2 grid gap-2.5 rounded-xl border border-white/[.08] bg-[#0b1014] p-3">
                                     <input type="hidden" name="id" value={r.id} />
                                     <input type="hidden" name="debt_id" value={debt.id} />
                                     <input type="hidden" name="return_to" value={returnTo} />
                                     <div className="grid gap-2 sm:grid-cols-2">
-                                      <input
-                                        className="field !min-h-9 !text-xs"
-                                        type="number"
+                                      <MoneyInput
+                                        className="text-xs"
+                                        shellClassName="min-h-9"
                                         name="amount"
                                         min="0.01"
                                         step="0.01"
                                         defaultValue={Number(r.amount_paise) / 100}
                                         required
                                       />
-                                      <input className="field !min-h-9 !text-xs" type="date" name="repayment_date" defaultValue={r.repayment_date} required />
+                                      <DateField
+                                        className="text-xs"
+                                        shellClassName="min-h-9"
+                                        name="repayment_date"
+                                        defaultValue={r.repayment_date}
+                                        aria-label="Edit repayment date"
+                                        required
+                                      />
                                     </div>
-                                    <input className="field !min-h-9 !text-xs" name="notes" placeholder="Notes" defaultValue={r.notes} />
-                                    <button className="btn btn-primary !min-h-9">Save update</button>
+                                    <input className="field min-h-9 text-xs" name="notes" placeholder="Notes" defaultValue={r.notes} />
+                                    <SubmitButton pendingText="Updating…" className="btn btn-primary min-h-9">
+                                      Save update
+                                    </SubmitButton>
                                   </form>
                                 </details>
                               </div>
                             ))}
                           </div>
                         ) : (
-                          <p className="py-3 text-[10px] text-[#74817b]">No repayments recorded yet.</p>
+                          <p className="py-3 text-xs text-[#74817b]">No repayments recorded yet.</p>
                         )}
                       </div>
 
                       {remaining > 0 && (
-                        <form action={saveRepayment} className="rounded-xl border border-white/[.06] bg-black/10 p-3">
+                        <form action={saveRepayment} className="rounded-xl border border-white/[.06] bg-black/15 p-3.5">
                           <input type="hidden" name="debt_id" value={debt.id} />
                           <input type="hidden" name="return_to" value={returnTo} />
-                          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[#87938e]">Add repayment</p>
-                          <div className="grid gap-2 sm:grid-cols-2">
+                          <p className="mb-2.5 text-[10px] font-bold uppercase tracking-wider text-[#87938e]">Add repayment</p>
+                          <div className="grid gap-2.5 sm:grid-cols-2">
                             <label>
                               <span className="label">Amount · up to {currency(remaining)}</span>
-                              <input
-                                className="field !min-h-9"
-                                type="number"
+                              <MoneyInput
                                 name="amount"
                                 min="0.01"
                                 max={remaining / 100}
                                 step="0.01"
-                                inputMode="decimal"
+                                placeholder="0.00"
                                 required
                               />
                             </label>
                             <label>
                               <span className="label">Date</span>
-                              <input className="field !min-h-9" type="date" name="repayment_date" defaultValue={today} required />
+                              <DateField name="repayment_date" defaultValue={today} aria-label="Repayment date" required />
                             </label>
                           </div>
-                          <label className="mt-2 block">
+                          <label className="mt-2.5 block">
                             <span className="label">Notes</span>
-                            <input className="field !min-h-9" name="notes" maxLength={1000} />
+                            <input className="field" name="notes" maxLength={1000} placeholder="Optional note" />
                           </label>
-                          <button className="btn btn-primary mt-3 !min-h-9 w-full">
+                          <SubmitButton pendingText="Recording…" className="btn btn-primary mt-3 w-full">
                             {direction === "lent" ? "Record amount received" : "Record amount paid"}
-                          </button>
+                          </SubmitButton>
                         </form>
                       )}
                     </div>
@@ -328,7 +362,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
       )}
 
       <section className="mt-4 rounded-xl border border-white/[.06] bg-[#101519]/55 p-4">
-        <p className="text-xs font-medium text-[#cbd5cf]">Debt calculations</p>
+        <p className="text-xs font-semibold text-[#cbd5cf]">Debt calculations</p>
         <p className="mt-1.5 text-[11px] leading-5 text-[#7e8985]">
           Outstanding balance is principal minus repayment history. Money lent, money borrowed, and repayments are kept out of ordinary expense
           and spending analytics totals. Net position equals lent outstanding less borrowed outstanding.
@@ -340,9 +374,9 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
 
 function Value({ label, value, highlight = false }: { label: string; value: number; highlight?: boolean }) {
   return (
-    <div className="min-w-0 rounded-xl border border-white/[.055] bg-black/10 p-2 sm:p-2.5">
-      <p className="truncate text-[9px] text-[#73807a]">{label}</p>
-      <p className={`mt-1 truncate text-[11px] font-semibold sm:text-xs ${highlight ? "text-[#9ce8ca]" : "text-[#dce5df]"}`}>{currency(value)}</p>
+    <div className="min-w-0 rounded-xl border border-white/[.06] bg-black/20 p-2.5">
+      <p className="truncate text-[10px] font-medium text-[#73807a]">{label}</p>
+      <p className={`mt-1 truncate text-xs font-bold tabular-nums sm:text-sm ${highlight ? "text-[#9ce8ca]" : "text-[#dce5df]"}`}>{currency(value)}</p>
     </div>
   );
 }

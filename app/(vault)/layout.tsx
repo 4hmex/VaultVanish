@@ -1,9 +1,10 @@
 import { AppShell } from "@/components/app-shell";
-import { requireUser } from "@/lib/auth";
+import { getCurrentProfile, requireAuth } from "@/lib/auth";
 
 export default async function VaultLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { supabase, profile, user } = await requireUser();
-  const [{ data: categories }, { count: unreadCount }] = await Promise.all([
+  const { supabase, user } = await requireAuth();
+  const [profile, { data: categories }, { count: unreadCount }] = await Promise.all([
+    getCurrentProfile(),
     supabase.from("categories").select("id,name,color,is_archived").eq("user_id", user.id).order("name"),
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
   ]);

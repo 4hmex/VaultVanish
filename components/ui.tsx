@@ -4,6 +4,34 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Inbox, Search } from "lucide-react";
 import { MotionSurface } from "@/components/motion-surface";
 
+const ACCENT_MAP = {
+  mint: {
+    border: "border-[#79e4bd]/18",
+    icon: "border-[#79e4bd]/25 bg-[#79e4bd]/12 text-[#8aecc8]",
+    glow: "rgba(121, 228, 189, 0.14)",
+  },
+  sky: {
+    border: "border-[#67c6f2]/18",
+    icon: "border-[#67c6f2]/25 bg-[#67c6f2]/12 text-[#85d4f7]",
+    glow: "rgba(103, 198, 242, 0.14)",
+  },
+  amber: {
+    border: "border-[#f0c26b]/18",
+    icon: "border-[#f0c26b]/25 bg-[#f0c26b]/12 text-[#f4cf86]",
+    glow: "rgba(240, 194, 107, 0.13)",
+  },
+  violet: {
+    border: "border-[#b49ef7]/18",
+    icon: "border-[#b49ef7]/25 bg-[#b49ef7]/12 text-[#c8b7fa]",
+    glow: "rgba(180, 158, 247, 0.14)",
+  },
+  rose: {
+    border: "border-[#f2958d]/20",
+    icon: "border-[#f2958d]/25 bg-[#f2958d]/12 text-[#f7b1aa]",
+    glow: "rgba(242, 149, 141, 0.14)",
+  },
+} as const;
+
 export function PageHeading({
   eyebrow,
   title,
@@ -18,9 +46,14 @@ export function PageHeading({
   return (
     <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        {eyebrow && <p className="eyebrow mb-2">{eyebrow}</p>}
-        <h1 className="text-[24px] font-semibold tracking-[-.035em] text-[#f1f4f2] sm:text-[32px]">{title}</h1>
-        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#86918e]">{description}</p>}
+        {eyebrow && (
+          <p className="mb-2 inline-flex items-center gap-2 rounded-full border border-[#79e4bd]/20 bg-[#79e4bd]/[.07] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#90e8c8]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#79e4bd]" />
+            {eyebrow}
+          </p>
+        )}
+        <h1 className="text-[26px] font-bold tracking-[-0.035em] text-[#f4f8f6] sm:text-[34px] sm:leading-[1.12]">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#8d9c98]">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
@@ -33,27 +66,39 @@ export function StatCard({
   sub,
   trend,
   icon,
+  accent = "mint",
 }: {
   label: string;
   value: string;
   sub?: string;
   trend?: number | null;
   icon?: React.ReactNode;
+  accent?: keyof typeof ACCENT_MAP;
 }) {
+  const palette = ACCENT_MAP[accent];
   return (
-    <MotionSurface className="panel stat-glow min-w-0 p-3.5 sm:p-5">
-      <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 text-[11px] font-medium leading-snug text-[#929e9b] sm:text-xs">{label}</p>
-        {icon && <span className="shrink-0 rounded-lg border border-white/[.07] bg-white/[.025] p-1.5 text-[#80dbbb] sm:p-2">{icon}</span>}
-      </div>
-      <p className="mt-3 truncate text-lg font-semibold tracking-[-.03em] text-[#f0f4f2] sm:mt-4 sm:text-[25px]">{value}</p>
-      <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] leading-snug text-[#7d8885] sm:mt-2 sm:text-[11px]">
-        {trend !== undefined && trend !== null && (
-          <span className={`inline-flex items-center font-medium ${trend > 0 ? "text-[#ef9a91]" : "text-[#83dfbc]"}`}>
-            {trend > 0 ? <ArrowUpRight size={13} /> : <ArrowDownRight size={13} />} {Math.abs(trend).toFixed(0)}%
-          </span>
-        )}
-        <span className="min-w-0">{sub}</span>
+    <MotionSurface className={`panel stat-glow min-w-0 p-4 sm:p-5 ${palette.border}`}>
+      <div style={{ "--stat-glow": palette.glow } as React.CSSProperties}>
+        <div className="flex items-start justify-between gap-2">
+          <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wider text-[#8e9e9a]">{label}</p>
+          {icon && <span className={`shrink-0 rounded-xl border p-1.5 sm:p-2 ${palette.icon}`}>{icon}</span>}
+        </div>
+        <p className="mt-3 truncate text-lg font-bold tracking-[-0.03em] text-[#f3f8f5] tabular-nums sm:mt-4 sm:text-[26px]">{value}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] leading-snug text-[#83918d]">
+          {trend !== undefined && trend !== null && (
+            <span
+              className={`inline-flex items-center gap-0.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                trend > 0
+                  ? "border-[#ef9a91]/30 bg-[#ef9a91]/12 text-[#f6b1a9]"
+                  : "border-[#83dfbc]/30 bg-[#83dfbc]/12 text-[#91ebc7]"
+              }`}
+            >
+              {trend > 0 ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />}
+              {Math.abs(trend).toFixed(0)}%
+            </span>
+          )}
+          <span className="min-w-0">{sub}</span>
+        </div>
       </div>
     </MotionSurface>
   );
@@ -71,12 +116,12 @@ export function EmptyState({
   actionLabel?: string;
 }) {
   return (
-    <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/[.1] bg-white/[.012] px-5 py-8 text-center">
-      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/[.08] bg-white/[.025] text-[#8ea099]">
-        <Inbox size={17} />
+    <div className="flex min-h-48 flex-col items-center justify-center rounded-2xl border border-dashed border-white/[.14] bg-white/[.02] px-5 py-8 text-center">
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#79e4bd]/20 bg-[#79e4bd]/10 text-[#8be2c1]">
+        <Inbox size={18} />
       </div>
-      <p className="text-sm font-medium text-[#dce4e0]">{title}</p>
-      <p className="mt-1 max-w-md text-xs leading-relaxed text-[#7e8986]">{description}</p>
+      <p className="text-sm font-semibold text-[#e4ece8]">{title}</p>
+      <p className="mt-1 max-w-md text-xs leading-relaxed text-[#82908c]">{description}</p>
       {href && (
         <Link className="btn btn-primary mt-4" href={href}>
           {actionLabel ?? "Get started"}
@@ -92,8 +137,8 @@ export function Flash({ success, error }: { success?: string; error?: string }) 
   return (
     <div
       role={error ? "alert" : "status"}
-      className={`mb-5 rounded-xl border px-4 py-3 text-sm ${
-        error ? "border-[#f4877a]/20 bg-[#411d1b]/35 text-[#ffb9ae]" : "border-[#7ee3be]/20 bg-[#1c3b31]/40 text-[#a7eed4]"
+      className={`mb-5 rounded-xl border px-4 py-3 text-sm font-medium ${
+        error ? "border-[#f4877a]/28 bg-[#411d1b]/50 text-[#ffbeb7]" : "border-[#7ee3be]/28 bg-[#15352a]/60 text-[#a9f0d6]"
       }`}
     >
       {message}

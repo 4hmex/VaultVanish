@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { saveBudget } from "@/app/actions";
+import { DateField, FormCloseOnSuccess, MoneyInput, SubmitButton } from "@/components/form-fields";
 
 type Category = { id: string; name: string };
 type Budget = {
@@ -65,6 +66,8 @@ export function BudgetEditor({
     if (openOnMount) ref.current?.showModal();
   }, [openOnMount]);
 
+  const closeDialog = useCallback(() => ref.current?.close(), []);
+
   function handlePeriodChange(nextPeriod: string) {
     setPeriod(nextPeriod);
     if (!budget?.id) {
@@ -92,22 +95,23 @@ export function BudgetEditor({
         ref={ref}
         aria-labelledby="budget-title"
         onClick={(e) => {
-          if (e.target === ref.current) ref.current?.close();
+          if (e.target === ref.current) closeDialog();
         }}
-        className="m-auto mb-0 w-full max-w-[560px] max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-white/10 bg-[#101519] p-0 text-[#f4f6f4] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:mb-auto sm:w-[min(94vw,560px)] sm:rounded-2xl"
+        className="m-auto mb-0 w-full max-w-[560px] max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-white/[.11] bg-[#0e1419] p-0 text-[#f4f6f4] shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm sm:mb-auto sm:w-[min(94vw,560px)] sm:rounded-2xl"
       >
-        <div className="flex items-center justify-between border-b border-white/[.07] px-5 py-4">
+        <div className="flex items-center justify-between border-b border-white/[.08] px-5 py-4">
           <div>
             <p className="eyebrow mb-1">Spending limit</p>
-            <h2 id="budget-title" className="text-lg font-semibold">
+            <h2 id="budget-title" className="text-lg font-bold tracking-tight">
               {budget ? "Edit budget" : "Create a budget"}
             </h2>
           </div>
-          <button type="button" className="rounded-lg p-2 text-[#9aa5a2]" aria-label="Close budget form" onClick={() => ref.current?.close()}>
+          <button type="button" className="rounded-lg p-2 text-[#9aa5a2] hover:bg-white/5 hover:text-white" aria-label="Close budget form" onClick={closeDialog}>
             <X size={17} />
           </button>
         </div>
         <form action={saveBudget} className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <FormCloseOnSuccess onDone={closeDialog} />
           {budget?.id && <input type="hidden" name="id" value={budget.id} />}
           <label className="block">
             <span className="label">Budget name</span>
@@ -147,31 +151,29 @@ export function BudgetEditor({
             </label>
             <label>
               <span className="label">Starts</span>
-              <input type="date" className="field" name="start_date" value={startDate} onChange={(e) => setStartDate(e.target.value)} required />
+              <DateField name="start_date" value={startDate} onChange={(e) => setStartDate(e.target.value)} aria-label="Budget start date" required />
             </label>
             <label>
               <span className="label">Ends</span>
-              <input type="date" className="field" name="end_date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required />
+              <DateField name="end_date" value={endDate} onChange={(e) => setEndDate(e.target.value)} aria-label="Budget end date" required />
             </label>
           </div>
           <label className="block">
             <span className="label">Target amount (INR)</span>
-            <input
-              className="field"
-              type="number"
-              inputMode="decimal"
+            <MoneyInput
               name="amount"
               min="0.01"
               step="0.01"
+              placeholder="0.00"
               defaultValue={budget?.target_paise ? Number(budget.target_paise) / 100 : ""}
               required
             />
           </label>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
+          <div className="flex justify-end gap-2 border-t border-white/[.07] pt-4">
+            <button type="button" className="btn btn-ghost" onClick={closeDialog}>
               Cancel
             </button>
-            <button className="btn btn-primary">Save budget</button>
+            <SubmitButton pendingText="Saving…">Save budget</SubmitButton>
           </div>
         </form>
       </dialog>

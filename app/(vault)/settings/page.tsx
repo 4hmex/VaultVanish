@@ -26,6 +26,8 @@ import {
   Utensils,
 } from "lucide-react";
 import { archiveCategory, markNotificationRead, refreshNotifications, removeCategory, saveCategory, saveProfile } from "@/app/actions";
+import { MoneyInput, SubmitButton } from "@/components/form-fields";
+import { DateTag } from "@/components/metadata-badges";
 import { ConfirmButton, Flash, PageHeading } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { dateLabel } from "@/lib/format";
@@ -72,10 +74,10 @@ function CategoryIcon({ name, color }: { name: string; color: string }) {
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
   const { supabase, user, profile } = await requireUser();
-  await supabase.rpc("refresh_personal_notifications");
   const [categoryQuery, notificationQuery] = await Promise.all([
     supabase.from("categories").select("*").eq("user_id", user.id).order("is_archived").order("name"),
     supabase.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(60),
+    supabase.rpc("refresh_personal_notifications"),
   ]);
   const categories = categoryQuery.data ?? [];
   const notifications = notificationQuery.data ?? [];
@@ -133,24 +135,23 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </label>
           <label className="sm:col-span-2">
             <span className="label">Monthly spending reduction target (INR below last month’s comparable spending)</span>
-            <input
-              className="field max-w-sm"
-              name="monthly_reduction_target"
-              type="number"
-              inputMode="decimal"
-              min="0"
-              step="0.01"
-              defaultValue={profile?.monthly_reduction_target_paise ? Number(profile.monthly_reduction_target_paise) / 100 : ""}
-              placeholder="Optional"
-            />
-            <span className="mt-1 block text-[9px] text-[#697570]">Used to calculate the target and progress in Predictions & Insights.</span>
+            <div className="max-w-sm">
+              <MoneyInput
+                name="monthly_reduction_target"
+                min="0"
+                step="0.01"
+                defaultValue={profile?.monthly_reduction_target_paise ? Number(profile.monthly_reduction_target_paise) / 100 : ""}
+                placeholder="Optional"
+              />
+            </div>
+            <span className="mt-1 block text-[10px] text-[#697570]">Used to calculate the target and progress in Predictions & Insights.</span>
           </label>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/[.06] pt-4 sm:col-span-2">
             <p className="text-[10px] text-[#697570]">
               Account created {dateLabel(user.created_at, { day: "numeric", month: "long", year: "numeric" })} · Financial data is stored per
               account.
             </p>
-            <button className="btn btn-primary">Save profile</button>
+            <SubmitButton pendingText="Saving…">Save profile</SubmitButton>
           </div>
         </form>
       </section>
@@ -169,8 +170,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           </div>
         </div>
 
-        <details className="mb-4 rounded-xl border border-[#80e6c1]/12 bg-[#14211c]/35 p-3">
-          <summary className="cursor-pointer list-none text-xs font-medium text-[#9fe8cc]">+ Add a custom category</summary>
+        <details className="mb-4 rounded-xl border border-[#80e6c1]/18 bg-[#14211c]/35 p-3">
+          <summary className="btn btn-sm inline-flex list-none border-[#79e4bd]/30 bg-[#79e4bd]/12 text-[#a3edd0]">
+            + Add a custom category
+          </summary>
           <form action={saveCategory} className="mt-3 grid gap-2 sm:grid-cols-[1fr_110px_160px_auto]">
             <label>
               <span className="label">Name</span>
@@ -214,12 +217,12 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                 </div>
                 <div className="flex flex-1 flex-wrap items-center gap-2">
                   {!category.is_archived && (
-                    <Link className="btn !min-h-8 !px-2.5 !text-[10px]" href={`/budgets?new=1&category=${category.id}`}>
+                    <Link className="btn btn-xs" href={`/budgets?new=1&category=${category.id}`}>
                       Set category budget
                     </Link>
                   )}
                   <details>
-                    <summary className="btn !min-h-8 cursor-pointer list-none !px-2.5 !text-[10px]">Edit</summary>
+                    <summary className="btn btn-xs inline-flex list-none">Edit</summary>
                     <form
                       action={saveCategory}
                       className="mt-2 grid gap-2 rounded-xl border border-white/[.08] bg-[#0c1114] p-3 sm:grid-cols-[1fr_100px_130px_auto]"
@@ -227,31 +230,31 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                       <input type="hidden" name="id" value={category.id} />
                       <label>
                         <span className="label">Name</span>
-                        <input className="field !min-h-9" name="name" defaultValue={category.name} maxLength={60} required />
+                        <input className="field min-h-9" name="name" defaultValue={category.name} maxLength={60} required />
                       </label>
                       <label>
                         <span className="label">Colour</span>
-                        <input className="field !min-h-9 !p-1" type="color" name="color" defaultValue={category.color} />
+                        <input className="field min-h-9 p-1" type="color" name="color" defaultValue={category.color} />
                       </label>
                       <label>
                         <span className="label">Icon name</span>
-                        <select className="field !min-h-9" name="icon" defaultValue={category.icon}>
+                        <select className="field min-h-9" name="icon" defaultValue={category.icon}>
                           {iconNames.map((i) => (
                             <option key={i}>{i}</option>
                           ))}
                         </select>
                       </label>
-                      <button className="btn btn-primary self-end !min-h-9 !text-[10px]">Save</button>
+                      <button className="btn btn-primary btn-sm self-end">Save</button>
                     </form>
                   </details>
                   <form action={archiveCategory}>
                     <input type="hidden" name="id" value={category.id} />
                     <input type="hidden" name="archive" value={category.is_archived ? "false" : "true"} />
-                    <button className="text-[10px] text-[#aeb9b2] hover:text-white">{category.is_archived ? "Unarchive" : "Archive"}</button>
+                    <button className="btn btn-ghost btn-xs">{category.is_archived ? "Unarchive" : "Archive"}</button>
                   </form>
                   {!category.is_default && (
                     <details>
-                      <summary className="cursor-pointer text-[10px] text-[#e79d95]">Remove</summary>
+                      <summary className="btn btn-danger btn-xs inline-flex list-none">Remove</summary>
                       <form action={removeCategory} className="mt-2 flex flex-wrap items-end gap-2 rounded-xl border border-[#e79d95]/10 bg-[#241412] p-3">
                         <input type="hidden" name="id" value={category.id} />
                         <label>
@@ -323,16 +326,18 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
                   <div>
                     <p className="text-xs font-medium text-[#dae3dd]">{notification.title}</p>
                     <p className="mt-1 max-w-3xl text-[10px] leading-5 text-[#88958e]">{notification.body}</p>
-                    <p className="mt-1 text-[9px] text-[#68756f]">
-                      {notification.kind.replaceAll("_", " ")} ·{" "}
-                      {dateLabel(notification.created_at, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
-                    </p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <DateTag
+                        prefix={notification.kind.replaceAll("_", " ")}
+                        label={dateLabel(notification.created_at, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" })}
+                      />
+                    </div>
                   </div>
                 </div>
                 {!notification.read_at && (
                   <form action={markNotificationRead} className="sm:pl-6">
                     <input type="hidden" name="id" value={notification.id} />
-                    <button className="text-[10px] text-[#8ee1c0] hover:underline">Mark read</button>
+                    <button className="btn btn-xs">Mark read</button>
                   </form>
                 )}
               </article>

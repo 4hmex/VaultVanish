@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock, ChartNoAxesCombined, ReceiptText, Sparkles } from "lucide-react";
 import { CategoryPieChart, DailyTrendChart } from "@/components/charts";
+import { CategoryTag, DateTag, PaymentTag } from "@/components/metadata-badges";
 import { EmptyState, Flash, PageHeading, StatCard } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { amount, categoryStats, dailySeries, predictionData, sumPaise, type ExpenseRow } from "@/lib/calculations";
@@ -11,53 +12,46 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v ?
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
-  const { supabase, user } = await requireUser();
-  await supabase.rpc("refresh_personal_notifications");
+  const { supabase, user, profile } = await requireUser();
   const today = todayKolkata();
   const month = monthRange(today);
   const yesterday = addDays(today, -1);
   const previous = monthRange(addDays(month.start, -1));
   const historyStart = addDays(today, -30);
   const chartStart = addDays(today, -13);
+  const combinedStart = historyStart < month.start ? historyStart : month.start;
 
-  const [monthQuery, previousQuery, historyQuery, categoryQuery, budgetQuery, todayQuery, debtQuery, repaymentQuery, profileQuery] =
-    await Promise.all([
-      supabase
-        .from("expenses")
-        .select("*, categories(id,name,color)")
-        .eq("user_id", user.id)
-        .gte("transaction_date", month.start)
-        .lte("transaction_date", today)
-        .order("transaction_date", { ascending: false })
-        .order("transaction_time", { ascending: false }),
-      supabase
-        .from("expenses")
-        .select("amount_paise,transaction_date")
-        .eq("user_id", user.id)
-        .gte("transaction_date", previous.start)
-        .lte("transaction_date", previous.end),
-      supabase
-        .from("expenses")
-        .select("*, categories(id,name,color)")
-        .eq("user_id", user.id)
-        .gte("transaction_date", historyStart)
-        .lte("transaction_date", yesterday),
-      supabase.from("categories").select("id,name,color,is_archived").eq("user_id", user.id).order("name"),
-      supabase.from("budgets").select("*").eq("user_id", user.id).lte("start_date", today).gte("end_date", today),
-      supabase.from("expenses").select("amount_paise").eq("user_id", user.id).eq("transaction_date", today),
-      supabase.from("debts").select("id,direction,principal_paise,status").eq("user_id", user.id).eq("status", "open"),
-      supabase.from("debt_repayments").select("debt_id,amount_paise").eq("user_id", user.id),
-      supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-    ]);
+  const [recentQuery, previousQuery, categoryQuery, budgetQuery, debtQuery, repaymentQuery] = await Promise.all([
+    supabase
+      .from("expenses")
+      .select("*, categories(id,name,color)")
+      .eq("user_id", user.id)
+      .gte("transaction_date", combinedStart)
+      .lte("transaction_date", today)
+      .order("transaction_date", { ascending: false })
+      .order("transaction_time", { ascending: false }),
+    supabase
+      .from("expenses")
+      .select("amount_paise,transaction_date")
+      .eq("user_id", user.id)
+      .gte("transaction_date", previous.start)
+      .lte("transaction_date", previous.end),
+    supabase.from("categories").select("id,name,color,is_archived").eq("user_id", user.id).order("name"),
+    supabase.from("budgets").select("*").eq("user_id", user.id).lte("start_date", today).gte("end_date", today),
+    supabase.from("debts").select("id,direction,principal_paise,status").eq("user_id", user.id).eq("status", "open"),
+    supabase.from("debt_repayments").select("debt_id,amount_paise").eq("user_id", user.id),
+    supabase.rpc("refresh_personal_notifications"),
+  ]);
 
-  const expenses = (monthQuery.data ?? []) as unknown as ExpenseRow[];
-  const history = (historyQuery.data ?? []) as unknown as ExpenseRow[];
+  const allRecent = (recentQuery.data ?? []) as unknown as ExpenseRow[];
+  const expenses = allRecent.filter((row) => row.transaction_date >= month.start && row.transaction_date <= today);
+  const history = allRecent.filter((row) => row.transaction_date >= historyStart && row.transaction_date <= yesterday);
   const previousRows = previousQuery.data ?? [];
   const allCategories = categoryQuery.data ?? [];
   const budgets = budgetQuery.data ?? [];
 
   const total = sumPaise(expenses);
-  const todayTotal = sumPaise(todayQuery.data ?? []);
+  const todayTotal = sumPaise(expenses.filter((row) => row.transaction_date === today));
   const daysSoFar = Number(today.slice(-2));
   const dailyAverage = total / Math.max(1, daysSoFar);
   const transactionAverage = expenses.length ? total / expenses.length : 0;
@@ -105,7 +99,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const highestCategory = stats.slice().sort((a, b) => b.total - a.total)[0] ?? null;
 
   const forecast = predictionData(expenses, history, today);
-  const recent = dailySeries([...history.filter((row) => row.transaction_date < month.start), ...expenses], chartStart, today);
+  const recent = dailySeries(
+    allRecent.filter((row) => row.transaction_date >= chartStart && row.transaction_date <= today),
+    chartStart,
+    today,
+  );
 
   const repaymentTotals = new Map<string, number>();
   (repaymentQuery.data ?? []).forEach((row) => repaymentTotals.set(row.debt_id, (repaymentTotals.get(row.debt_id) ?? 0) + Number(row.amount_paise)));
@@ -116,7 +114,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     .filter((d) => d.direction === "borrowed")
     .reduce((s, d) => s + Math.max(0, Number(d.principal_paise) - (repaymentTotals.get(d.id) ?? 0)), 0);
 
-  const firstName = (profileQuery.data?.display_name ?? "").trim().split(/\s+/)[0] || "there";
+  const firstName = (profile?.display_name ?? "").trim().split(/\s+/)[0] || "there";
 
   return (
     <>
@@ -187,8 +185,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <p className="eyebrow mb-1">Daily spending</p>
               <h2 className="text-sm font-semibold">Last 14 calendar days</h2>
             </div>
-            <Link className="inline-flex shrink-0 items-center gap-1 text-[11px] text-[#8ce3c2] hover:text-white" href="/analytics?period=monthly">
-              Full analytics <ArrowRight size={13} />
+            <Link className="btn btn-xs" href="/analytics?period=monthly">
+              Full analytics <ArrowRight size={12} />
             </Link>
           </div>
           <DailyTrendChart data={recent} height={250} />
@@ -199,38 +197,38 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="eyebrow mb-1">Today · {dateLabel(today, { weekday: "long", day: "numeric", month: "short" })}</p>
             <h2 className="text-sm font-semibold">Daily spending overview</h2>
           </div>
-          <div className="mt-4 rounded-xl border border-white/[.06] bg-black/10 p-4">
+          <div className="mt-4 rounded-xl border border-white/[.07] bg-black/20 p-4">
             <p className="text-xs text-[#87928e]">Spent today</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight">{currency(todayTotal)}</p>
+            <p className="mt-1 text-2xl font-bold tracking-tight tabular-nums">{currency(todayTotal)}</p>
             {dailyRemaining !== null ? (
-              <p className={`mt-2 text-[11px] ${dailyRemaining < 0 ? "text-[#f2a39a]" : "text-[#83dfbc]"}`}>
+              <p className={`mt-2 text-xs font-medium tabular-nums ${dailyRemaining < 0 ? "text-[#f2a39a]" : "text-[#83dfbc]"}`}>
                 {currency(Math.abs(dailyRemaining))} {dailyRemaining < 0 ? "over" : "remaining"} on daily budget
               </p>
             ) : (
-              <Link href="/budgets" className="mt-2 inline-block text-[11px] text-[#8ce3c2] hover:underline">
+              <Link href="/budgets" className="mt-2 inline-block text-xs text-[#8ce3c2] hover:underline">
                 Set a daily budget to track remaining
               </Link>
             )}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-white/[.06] bg-black/10 p-3">
-              <p className="text-[10px] text-[#82908a]">Monthly budget remaining</p>
-              <p className={`mt-1 truncate text-base font-semibold ${monthlyBudget && remaining < 0 ? "text-[#efa096]" : "text-[#e8f0eb]"}`}>
+            <div className="rounded-xl border border-white/[.07] bg-black/20 p-3">
+              <p className="text-[10px] font-medium text-[#82908a]">Monthly budget remaining</p>
+              <p className={`mt-1 truncate text-base font-bold tabular-nums ${monthlyBudget && remaining < 0 ? "text-[#efa096]" : "text-[#e8f0eb]"}`}>
                 {monthlyBudget ? currency(remaining) : "Not set"}
               </p>
             </div>
-            <div className="rounded-xl border border-white/[.06] bg-black/10 p-3">
-              <p className="text-[10px] text-[#82908a]">Projected month end</p>
-              <p className="mt-1 truncate text-base font-semibold text-[#e8f0eb]">
+            <div className="rounded-xl border border-white/[.07] bg-black/20 p-3">
+              <p className="text-[10px] font-medium text-[#82908a]">Projected month end</p>
+              <p className="mt-1 truncate text-base font-bold text-[#e8f0eb] tabular-nums">
                 {forecast.projectedMonth === null ? "Not enough data" : currency(forecast.projectedMonth)}
               </p>
             </div>
           </div>
           <div className="mt-auto grid grid-cols-2 gap-2 pt-4">
-            <Link className="btn btn-ghost !text-xs" href={`/expenses?from=${yesterday}&to=${yesterday}`}>
+            <Link className="btn btn-ghost text-xs" href={`/expenses?from=${yesterday}&to=${yesterday}`}>
               Yesterday
             </Link>
-            <Link className="btn btn-ghost !text-xs" href="/calendar">
+            <Link className="btn btn-ghost text-xs" href="/calendar">
               <CalendarClock size={14} />
               Calendar
             </Link>
@@ -245,8 +243,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <p className="eyebrow mb-1">Category overview</p>
               <h2 className="text-sm font-semibold">Where your spending goes</h2>
             </div>
-            <Link href="/analytics" className="text-[11px] text-[#8ce3c2]">
-              Explore <ArrowRight size={12} className="inline" />
+            <Link href="/analytics" className="btn btn-xs">
+              Explore <ArrowRight size={12} />
             </Link>
           </div>
           {stats.length ? (
@@ -267,24 +265,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               <p className="eyebrow mb-1">Recent activity</p>
               <h2 className="text-sm font-semibold">Latest expenses</h2>
             </div>
-            <Link href="/expenses" className="text-[11px] text-[#8ce3c2]">
-              All expenses <ArrowRight size={12} className="inline" />
+            <Link href="/expenses" className="btn btn-xs">
+              All expenses <ArrowRight size={12} />
             </Link>
           </div>
           {expenses.length ? (
-            <div className="space-y-1">
+            <div className="space-y-2">
               {expenses.slice(0, 5).map((row) => (
-                <div key={row.id} className="flex items-center justify-between gap-3 rounded-xl px-2 py-3 hover:bg-white/[.025]">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: row.categories?.color ?? "#9aa" }} />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-[#e4eae7]">{row.title}</p>
-                      <p className="mt-1 truncate text-[10px] text-[#7d8985]">
-                        {row.categories?.name ?? "Other"} · {dateLabel(row.transaction_date, { day: "numeric", month: "short" })}
-                      </p>
+                <div key={row.id} className="flex items-center justify-between gap-3 rounded-xl border border-white/[.045] bg-white/[.015] px-3 py-2.5 transition hover:border-white/[.1] hover:bg-white/[.03]">
+                  <div className="min-w-0">
+                    <p className="truncate text-[13px] font-semibold text-[#eaf0ed]">{row.title}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <CategoryTag name={row.categories?.name ?? "Other"} color={row.categories?.color ?? "#9aa"} />
+                      <DateTag label={dateLabel(row.transaction_date, { day: "numeric", month: "short" })} />
+                      <PaymentTag method={row.payment_method} />
                     </div>
                   </div>
-                  <p className="shrink-0 text-xs font-semibold text-[#edf2ef]">{currency(row.amount_paise)}</p>
+                  <p className="shrink-0 text-sm font-bold text-[#f2f7f4] tabular-nums">{currency(row.amount_paise)}</p>
                 </div>
               ))}
             </div>
@@ -305,7 +302,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="eyebrow mb-1">Category performance</p>
             <h2 className="text-sm font-semibold">This month’s category details</h2>
           </div>
-          <span className="hidden text-[10px] text-[#75817d] sm:block">
+          <span className="hidden text-[11px] text-[#75817d] sm:block">
             Daily averages include zero-spend days across {daysSoFar} elapsed calendar days.
           </span>
         </div>
@@ -333,22 +330,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
                   return (
                     <tr key={item.id}>
                       <td>
-                        <span className="flex items-center gap-2">
-                          <i className="h-2 w-2 rounded-full" style={{ background: item.color }} />
-                          {item.name}
-                        </span>
+                        <CategoryTag name={item.name} color={item.color} />
                       </td>
-                      <td>{currency(item.total)}</td>
-                      <td>{currency(item.averageDaily)}</td>
-                      <td>{currency(item.averageTransaction)}</td>
-                      <td>{currency(item.max)}</td>
-                      <td>{item.count}</td>
-                      <td>{item.share.toFixed(1)}%</td>
-                      <td>
+                      <td className="font-semibold tabular-nums">{currency(item.total)}</td>
+                      <td className="tabular-nums">{currency(item.averageDaily)}</td>
+                      <td className="tabular-nums">{currency(item.averageTransaction)}</td>
+                      <td className="tabular-nums">{currency(item.max)}</td>
+                      <td className="tabular-nums">{item.count}</td>
+                      <td className="tabular-nums">{item.share.toFixed(1)}%</td>
+                      <td className="tabular-nums">
                         {usage === null ? (
                           <span className="text-[#717d79]">—</span>
                         ) : (
-                          <span className={usage >= 100 ? "text-[#f0a098]" : "text-[#b9c6c0]"}>{usage.toFixed(0)}%</span>
+                          <span className={usage >= 100 ? "font-semibold text-[#f0a098]" : "text-[#b9c6c0]"}>{usage.toFixed(0)}%</span>
                         )}
                       </td>
                     </tr>
@@ -359,33 +353,33 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </div>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-white/[.06] pt-4">
-          <p className="text-xs text-[#84908c]">
+          <p className="text-xs text-[#84908c] tabular-nums">
             All categories · {expenses.length} expenses · {currency(total)} total
           </p>
-          <Link href="/budgets" className="text-xs text-[#8ce3c2]">
-            Manage budgets <ArrowRight size={13} className="inline" />
+          <Link href="/budgets" className="btn btn-xs">
+            Manage budgets <ArrowRight size={12} />
           </Link>
         </div>
       </section>
 
       <section className="mt-4 grid gap-4 sm:grid-cols-2">
-        <Link href="/debts" className="panel flex items-center justify-between gap-4 p-4 transition hover:border-white/15">
+        <Link href="/debts" className="panel flex items-center justify-between gap-4 p-4 transition hover:border-white/20">
           <div className="min-w-0">
             <p className="eyebrow mb-1">Money owed</p>
-            <p className="truncate text-sm text-[#dce5e0]">
+            <p className="truncate text-sm font-semibold text-[#dce5e0] tabular-nums">
               Lent {currency(openLent)} <span className="mx-1 text-[#62706c]">·</span> Borrowed {currency(openBorrowed)}
             </p>
-            <p className="mt-1 text-[10px] text-[#788580]">Tracked separately from everyday expenses</p>
+            <p className="mt-1 text-[11px] text-[#788580]">Tracked separately from everyday expenses</p>
           </div>
           <ArrowRight size={16} className="shrink-0 text-[#86dcb9]" />
         </Link>
-        <Link href="/predictions" className="panel flex items-center justify-between gap-4 p-4 transition hover:border-white/15">
+        <Link href="/predictions" className="panel flex items-center justify-between gap-4 p-4 transition hover:border-white/20">
           <div className="min-w-0">
             <p className="eyebrow mb-1">Historical outlook</p>
-            <p className="truncate text-sm text-[#dce5e0]">
+            <p className="truncate text-sm font-semibold text-[#dce5e0] tabular-nums">
               {forecast.next7 === null ? "Build a little history first" : `7-day estimate · ${currency(forecast.next7)}`}
             </p>
-            <p className="mt-1 text-[10px] text-[#788580]">Only your recorded transactions are used</p>
+            <p className="mt-1 text-[11px] text-[#788580]">Only your recorded transactions are used</p>
           </div>
           <Sparkles size={17} className="shrink-0 text-[#86dcb9]" />
         </Link>

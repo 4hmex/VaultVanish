@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Plus, X } from "lucide-react";
 import { saveDebt } from "@/app/actions";
+import { DateField, FormCloseOnSuccess, MoneyInput, SubmitButton } from "@/components/form-fields";
 
 type Debt = {
   id?: string;
@@ -27,6 +28,7 @@ export function DebtEditor({
   useEffect(() => {
     if (openOnMount) ref.current?.showModal();
   }, [openOnMount]);
+  const closeDialog = useCallback(() => ref.current?.close(), []);
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
   return (
@@ -39,22 +41,23 @@ export function DebtEditor({
         ref={ref}
         aria-labelledby="debt-editor-title"
         onClick={(e) => {
-          if (e.target === ref.current) ref.current?.close();
+          if (e.target === ref.current) closeDialog();
         }}
-        className="m-auto mb-0 w-full max-w-[560px] max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-white/10 bg-[#101519] p-0 text-[#f4f6f4] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:mb-auto sm:w-[min(94vw,560px)] sm:rounded-2xl"
+        className="m-auto mb-0 w-full max-w-[560px] max-h-[92dvh] overflow-y-auto rounded-t-2xl border border-white/[.11] bg-[#0e1419] p-0 text-[#f4f6f4] shadow-2xl backdrop:bg-black/75 backdrop:backdrop-blur-sm sm:mb-auto sm:w-[min(94vw,560px)] sm:rounded-2xl"
       >
-        <div className="flex items-start justify-between border-b border-white/[.07] px-5 py-4">
+        <div className="flex items-start justify-between border-b border-white/[.08] px-5 py-4">
           <div>
             <p className="eyebrow mb-1">Separate debt ledger</p>
-            <h2 id="debt-editor-title" className="text-lg font-semibold">
+            <h2 id="debt-editor-title" className="text-lg font-bold tracking-tight">
               {debt ? "Edit debt record" : direction === "lent" ? "Money lent" : "Money borrowed"}
             </h2>
           </div>
-          <button type="button" className="rounded-lg p-2 text-[#9aa5a2]" onClick={() => ref.current?.close()} aria-label="Close debt form">
+          <button type="button" className="rounded-lg p-2 text-[#9aa5a2] hover:bg-white/5 hover:text-white" onClick={closeDialog} aria-label="Close debt form">
             <X size={17} />
           </button>
         </div>
         <form action={saveDebt} className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+          <FormCloseOnSuccess onDone={closeDialog} />
           {debt?.id && <input type="hidden" name="id" value={debt.id} />}
           <input type="hidden" name="direction" value={debt?.direction ?? direction} />
           <div className="grid gap-4 sm:grid-cols-2">
@@ -64,11 +67,8 @@ export function DebtEditor({
             </label>
             <label>
               <span className="label">Principal (INR)</span>
-              <input
-                className="field"
+              <MoneyInput
                 name="principal"
-                type="number"
-                inputMode="decimal"
                 min="0.01"
                 step="0.01"
                 placeholder="0.00"
@@ -78,22 +78,22 @@ export function DebtEditor({
             </label>
             <label>
               <span className="label">Date</span>
-              <input className="field" name="transaction_date" type="date" defaultValue={debt?.transaction_date ?? today} required />
+              <DateField name="transaction_date" defaultValue={debt?.transaction_date ?? today} aria-label="Debt date" required />
             </label>
             <label>
               <span className="label">Expected repayment</span>
-              <input className="field" name="expected_repayment_date" type="date" defaultValue={debt?.expected_repayment_date ?? ""} />
+              <DateField name="expected_repayment_date" defaultValue={debt?.expected_repayment_date ?? ""} aria-label="Expected repayment date" />
             </label>
           </div>
           <label className="block">
             <span className="label">Notes</span>
             <textarea className="field min-h-20" name="notes" maxLength={2000} defaultValue={debt?.notes} />
           </label>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="btn btn-ghost" onClick={() => ref.current?.close()}>
+          <div className="flex justify-end gap-2 border-t border-white/[.07] pt-4">
+            <button type="button" className="btn btn-ghost" onClick={closeDialog}>
               Cancel
             </button>
-            <button className="btn btn-primary">Save debt record</button>
+            <SubmitButton pendingText="Saving…">Save debt record</SubmitButton>
           </div>
         </form>
       </dialog>

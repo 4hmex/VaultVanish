@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { requireUser } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
 import { paiseValue } from "@/lib/format";
 import { PERSISTENT_MAX_AGE, REMEMBER_COOKIE, SAVED_EMAIL_COOKIE } from "@/lib/supabase/cookies";
 import { createClient } from "@/lib/supabase/server";
@@ -35,8 +35,14 @@ function go(path: string, message: string): never {
   redirect(`${url.pathname}${url.search}`);
 }
 
-function invalidate() {
-  for (const path of ["/", "/dashboard", "/expenses", "/analytics", "/calendar", "/debts", "/budgets", "/predictions", "/goals", "/settings"]) {
+const EXPENSE_PATHS = ["/dashboard", "/expenses", "/analytics", "/calendar", "/budgets", "/predictions"] as const;
+const DEBT_PATHS = ["/debts", "/dashboard"] as const;
+const BUDGET_PATHS = ["/budgets", "/dashboard", "/predictions", "/settings"] as const;
+const GOAL_PATHS = ["/goals", "/dashboard"] as const;
+const CATEGORY_PATHS = ["/settings", "/expenses", "/dashboard", "/analytics", "/budgets", "/predictions", "/goals"] as const;
+
+function invalidate(paths: readonly string[] = EXPENSE_PATHS) {
+  for (const path of paths) {
     revalidatePath(path);
   }
 }
@@ -89,13 +95,13 @@ export async function signUpWithPassword(formData: FormData) {
 }
 
 export async function signOut() {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireAuth();
   await supabase.auth.signOut();
   redirect("/login");
 }
 
 export async function saveExpense(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const returnTo = safeLocalPath(formData.get("return_to"), "/expenses");
   const input = Object.fromEntries(formData.entries());
   const parsed = expenseSchema.safeParse(input);
@@ -144,7 +150,7 @@ export async function saveExpense(formData: FormData) {
 }
 
 export async function quickCreateCategory(input: { name: string; color: string; icon: string }) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const parsed = categorySchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "Check category details.", category: null };
@@ -157,24 +163,33 @@ export async function quickCreateCategory(input: { name: string; color: string; 
   if (error) {
     return { error: `Could not create category: ${error.message}`, category: null };
   }
-  invalidate();
+  invalidate(CATEGORY_PATHS);
   return { error: null, category: data };
 }
 
 export async function deleteExpense(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const returnTo = safeLocalPath(formData.get("return_to"), "/expenses");
   const id = String(formData.get("id") ?? "");
   const { data } = await supabase.from("expenses").select("receipt_path").eq("id", id).eq("user_id", user.id).maybeSingle();
   const { error } = await supabase.from("expenses").delete().eq("id", id).eq("user_id", user.id);
   if (error) go(returnTo, `Could not delete expense: ${error.message}`);
   if (data?.receipt_path) await supabase.storage.from("receipts").remove([data.receipt_path]);
-  invalidate();
+  invalidate(EXPENSE_PATHS);
   go(returnTo, "Expense deleted.");
 }
 
+export async function updateExpenseViewPreference(view: "placards" | "list") {
+  const { supabase, user } = await requireAuth();
+  if (view !== "placards" && view !== "list") return { error: "Invalid display mode." };
+  const { error } = await supabase.from("profiles").update({ expense_view: view }).eq("id", user.id);
+  if (error) return { error: error.message };
+  revalidatePath("/expenses");
+  return { error: null };
+}
+
 export async function saveExpenseView(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const returnTo = safeLocalPath(formData.get("return_to"), "/expenses");
   const view = String(formData.get("expense_view"));
   if (view !== "placards" && view !== "list") go(returnTo, "Choose a valid display mode.");
@@ -184,7 +199,7 @@ export async function saveExpenseView(formData: FormData) {
 }
 
 export async function saveCategory(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const input = Object.fromEntries(formData.entries());
   const parsed = categorySchema.safeParse(input);
   if (!parsed.success) go("/settings", parsed.error.issues[0]?.message ?? "Check category details.");
@@ -193,12 +208,12 @@ export async function saveCategory(formData: FormData) {
     ? await supabase.from("categories").update(parsed.data).eq("id", id).eq("user_id", user.id)
     : await supabase.from("categories").insert({ ...parsed.data, user_id: user.id, is_default: false });
   if (result.error) go("/settings", `Could not save category: ${result.error.message}`);
-  invalidate();
+  invalidate(CATEGORY_PATHS);
   go("/settings", "Saved category.");
 }
 
 export async function archiveCategory(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const id = String(formData.get("id") ?? "");
   const { error } = await supabase
     .from("categories")
@@ -206,12 +221,12 @@ export async function archiveCategory(formData: FormData) {
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) go("/settings", `Could not update category: ${error.message}`);
-  invalidate();
+  invalidate(CATEGORY_PATHS);
   go("/settings", "Updated category.");
 }
 
 export async function removeCategory(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const id = String(formData.get("id") ?? "");
   const target = String(formData.get("reassign_to") ?? "");
   if (!target || target === id) go("/settings", "Choose another category for existing records.");
@@ -253,12 +268,12 @@ export async function removeCategory(formData: FormData) {
   }
   const { error } = await supabase.from("categories").delete().eq("id", id).eq("user_id", user.id);
   if (error) go("/settings", `Could not remove category: ${error.message}`);
-  invalidate();
+  invalidate(CATEGORY_PATHS);
   go("/settings", "Category deleted; linked records were reassigned.");
 }
 
 export async function saveDebt(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const input = Object.fromEntries(formData.entries());
   const parsed = debtSchema.safeParse(input);
   if (!parsed.success) go("/debts", parsed.error.issues[0]?.message ?? "Check debt details.");
@@ -278,31 +293,33 @@ export async function saveDebt(formData: FormData) {
     ? await supabase.from("debts").update(values).eq("id", id).eq("user_id", user.id)
     : await supabase.from("debts").insert(values);
   if (result.error) go(`/debts?direction=${parsed.data.direction}`, `Could not save debt: ${result.error.message}`);
-  invalidate();
+  invalidate(DEBT_PATHS);
   go(`/debts?direction=${parsed.data.direction}`, "Saved debt record.");
 }
 
 export async function deleteDebt(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const returnTo = safeLocalPath(formData.get("return_to"), "/debts");
   const { error } = await supabase.from("debts").delete().eq("id", String(formData.get("id"))).eq("user_id", user.id);
   if (error) go(returnTo, `Could not delete debt: ${error.message}`);
-  invalidate();
+  invalidate(DEBT_PATHS);
   go(returnTo, "Debt record deleted.");
 }
 
 export async function saveRepayment(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const returnTo = safeLocalPath(formData.get("return_to"), "/debts");
   const input = Object.fromEntries(formData.entries());
   const parsed = repaymentSchema.safeParse(input);
   if (!parsed.success) go(returnTo, parsed.error.issues[0]?.message ?? "Check repayment details.");
   const amount_paise = paise(parsed.data.amount);
   if (!amount_paise) go(returnTo, "Enter a valid repayment amount.");
-  const { data: debt } = await supabase.from("debts").select("id,principal_paise").eq("id", parsed.data.debt_id).eq("user_id", user.id).maybeSingle();
-  if (!debt) go(returnTo, "Debt record not found.");
   const editId = String(input.id ?? "");
-  const { data: payments } = await supabase.from("debt_repayments").select("id,amount_paise").eq("debt_id", debt.id).eq("user_id", user.id);
+  const [{ data: debt }, { data: payments }] = await Promise.all([
+    supabase.from("debts").select("id,principal_paise").eq("id", parsed.data.debt_id).eq("user_id", user.id).maybeSingle(),
+    supabase.from("debt_repayments").select("id,amount_paise").eq("debt_id", parsed.data.debt_id).eq("user_id", user.id),
+  ]);
+  if (!debt) go(returnTo, "Debt record not found.");
   const currentTotal = (payments ?? []).reduce((s: number, p: { amount_paise: string | number }) => s + Number(p.amount_paise), 0);
   const exclude = editId ? (payments ?? []).find((p: { id: string }) => p.id === editId) : null;
   if (editId && !exclude) go(returnTo, "Repayment record not found.");
@@ -320,22 +337,22 @@ export async function saveRepayment(formData: FormData) {
     ? await supabase.from("debt_repayments").update(values).eq("id", editId).eq("user_id", user.id)
     : await supabase.from("debt_repayments").insert(values);
   if (result.error) go(returnTo, `Could not save repayment: ${result.error.message}`);
-  invalidate();
+  invalidate(DEBT_PATHS);
   const isSettled = currentTotal - Number(exclude?.amount_paise ?? 0) + amount_paise >= Number(debt.principal_paise);
   go(returnTo, isSettled ? "Debt settled and repayment recorded." : "Saved repayment.");
 }
 
 export async function deleteRepayment(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const returnTo = safeLocalPath(formData.get("return_to"), "/debts");
   const { error } = await supabase.from("debt_repayments").delete().eq("id", String(formData.get("id"))).eq("user_id", user.id);
   if (error) go(returnTo, `Could not delete repayment: ${error.message}`);
-  invalidate();
+  invalidate(DEBT_PATHS);
   go(returnTo, "Repayment deleted.");
 }
 
 export async function saveBudget(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const input = Object.fromEntries(formData.entries());
   const parsed = budgetSchema.safeParse(input);
   if (!parsed.success) go("/budgets", parsed.error.issues[0]?.message ?? "Check budget details.");
@@ -357,20 +374,20 @@ export async function saveBudget(formData: FormData) {
     : await supabase.from("budgets").insert(values);
   if (result.error) go("/budgets", `Could not save budget: ${result.error.message}`);
   await supabase.rpc("refresh_budget_notifications");
-  invalidate();
+  invalidate(BUDGET_PATHS);
   go("/budgets", "Saved budget.");
 }
 
 export async function deleteBudget(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const { error } = await supabase.from("budgets").delete().eq("id", String(formData.get("id"))).eq("user_id", user.id);
   if (error) go("/budgets", `Could not delete budget: ${error.message}`);
-  invalidate();
+  invalidate(BUDGET_PATHS);
   go("/budgets", "Budget deleted.");
 }
 
 export async function saveGoal(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const input = Object.fromEntries(formData.entries());
   const parsed = goalSchema.safeParse(input);
   if (!parsed.success) go("/goals", parsed.error.issues[0]?.message ?? "Check goal details.");
@@ -392,20 +409,20 @@ export async function saveGoal(formData: FormData) {
     ? await supabase.from("savings_goals").update(values).eq("id", id).eq("user_id", user.id)
     : await supabase.from("savings_goals").insert(values);
   if (result.error) go("/goals", `Could not save goal: ${result.error.message}`);
-  invalidate();
+  invalidate(GOAL_PATHS);
   go("/goals", "Saved savings goal.");
 }
 
 export async function deleteGoal(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const { error } = await supabase.from("savings_goals").delete().eq("id", String(formData.get("id"))).eq("user_id", user.id);
   if (error) go("/goals", `Could not delete goal: ${error.message}`);
-  invalidate();
+  invalidate(GOAL_PATHS);
   go("/goals", "Savings goal deleted.");
 }
 
 export async function saveRecurring(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const input = Object.fromEntries(formData.entries());
   const autoRecordValues = formData.getAll("auto_record");
   const auto_record = autoRecordValues.includes("yes");
@@ -433,31 +450,31 @@ export async function saveRecurring(formData: FormData) {
     ? await supabase.from("recurring_expenses").update(values).eq("id", id).eq("user_id", user.id)
     : await supabase.from("recurring_expenses").insert(values);
   if (result.error) go("/goals?tab=recurring", `Could not save schedule: ${result.error.message}`);
-  invalidate();
+  invalidate(GOAL_PATHS);
   go("/goals?tab=recurring", "Saved recurring payment.");
 }
 
 export async function recordRecurringPayment(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const id = String(formData.get("id") ?? "");
   const { data, error } = await supabase.rpc("record_due_recurring_payment", { p_schedule_id: id, p_user_id: user.id });
   if (error) go("/goals?tab=recurring", `Could not record payment: ${error.message}`);
   if (!data) go("/goals?tab=recurring", "This schedule is not due yet or has already been recorded.");
-  invalidate();
+  invalidate([...GOAL_PATHS, ...EXPENSE_PATHS]);
   go("/goals?tab=recurring", "Recurring payment recorded.");
 }
 
 export async function cancelRecurring(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const id = String(formData.get("id"));
   const { error } = await supabase.from("recurring_expenses").update({ is_active: false }).eq("id", id).eq("user_id", user.id);
   if (error) go("/goals?tab=recurring", `Could not cancel schedule: ${error.message}`);
-  invalidate();
+  invalidate(GOAL_PATHS);
   go("/goals?tab=recurring", "Recurring payment cancelled.");
 }
 
 export async function saveProfile(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const display_name = String(formData.get("display_name") ?? "").trim();
   const timezone = String(formData.get("timezone") ?? "Asia/Kolkata");
   const reduction = String(formData.get("monthly_reduction_target") ?? "").trim();
@@ -472,12 +489,12 @@ export async function saveProfile(formData: FormData) {
   }
   const { error } = await supabase.from("profiles").update({ display_name, timezone, monthly_reduction_target_paise }).eq("id", user.id);
   if (error) go("/settings", `Could not save profile: ${error.message}`);
-  invalidate();
+  invalidate(["/settings", "/dashboard", "/predictions"]);
   go("/settings", "Updated profile settings.");
 }
 
 export async function markNotificationRead(formData: FormData) {
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const id = String(formData.get("id") ?? "");
   const { error } = await supabase
     .from("notifications")
@@ -485,12 +502,12 @@ export async function markNotificationRead(formData: FormData) {
     .eq("id", id)
     .eq("user_id", user.id);
   if (error) go("/settings#notifications", `Could not update notification: ${error.message}`);
-  invalidate();
+  invalidate(["/settings", "/dashboard"]);
   go("/settings#notifications", "Notification marked as read.");
 }
 
 export async function refreshNotifications() {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireAuth();
   await Promise.all([supabase.rpc("refresh_personal_notifications"), supabase.rpc("refresh_budget_notifications")]);
   revalidatePath("/settings");
   revalidatePath("/dashboard");

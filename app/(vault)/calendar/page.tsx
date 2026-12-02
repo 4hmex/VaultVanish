@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { MonthField } from "@/components/form-fields";
+import { CategoryTag } from "@/components/metadata-badges";
 import { EmptyState, Flash, PageHeading } from "@/components/ui";
-import { requireUser } from "@/lib/auth";
+import { requireAuth } from "@/lib/auth";
 import { sumPaise } from "@/lib/calculations";
 import { currency, dateLabel, monthRange, todayKolkata } from "@/lib/format";
 
@@ -20,7 +22,7 @@ function dateFor(month: string, day: number) {
 
 export default async function CalendarPage({ searchParams }: { searchParams: Promise<Params> }) {
   const p = await searchParams;
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireAuth();
   const today = todayKolkata();
   const chosen = /^\d{4}-\d{2}$/.test(one(p.month)) ? one(p.month) : today.slice(0, 7);
   const monthBounds = monthRange(`${chosen}-01`);
@@ -61,7 +63,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
         description="See daily totals, including days when you spent nothing."
         action={
           <form method="get" className="flex gap-2">
-            <input type="month" name="month" className="field !w-auto" defaultValue={chosen} />
+            <MonthField name="month" className="w-auto" defaultValue={chosen} aria-label="Choose month" />
             <button className="btn">Go to month</button>
           </form>
         }
@@ -121,7 +123,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
 
         <div className="mt-4 flex items-center justify-between text-[10px] text-[#73807b]">
           <span>Days without a marker have no recorded expenses.</span>
-          <Link href={`/calendar?month=${today.slice(0, 7)}&date=${today}`} className="text-[#88e2c0]">
+          <Link href={`/calendar?month=${today.slice(0, 7)}&date=${today}`} className="btn btn-xs">
             Today
           </Link>
         </div>
@@ -134,7 +136,7 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
               <p className="eyebrow mb-1">Selected date</p>
               <h2 className="text-sm font-semibold">{dateLabel(chosenDate, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</h2>
             </div>
-            <Link href={`/expenses?from=${chosenDate}&to=${chosenDate}`} className="text-xs text-[#8ee4c4] hover:underline">
+            <Link href={`/expenses?from=${chosenDate}&to=${chosenDate}`} className="btn btn-xs">
               Open this day in expenses
             </Link>
           </div>
@@ -142,16 +144,14 @@ export default async function CalendarPage({ searchParams }: { searchParams: Pro
             <div className="space-y-1">
               {chosenRows.map((row) => (
                 <div key={row.id} className="flex items-center justify-between gap-3 border-t border-white/[.05] py-3">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: row.categories?.color ?? "#80e6c1" }} />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-medium text-[#e0e8e3]">{row.title}</p>
-                      <p className="mt-1 text-[10px] text-[#73807b]">
-                        {row.categories?.name ?? "Other"} · {row.transaction_time.slice(0, 5)}
-                      </p>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[#e5ede8]">{row.title}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <CategoryTag name={row.categories?.name ?? "Other"} color={row.categories?.color ?? "#80e6c1"} />
+                      <span className="font-mono text-[10px] text-[#7a8984]">{row.transaction_time.slice(0, 5)}</span>
                     </div>
                   </div>
-                  <span className="shrink-0 text-xs font-semibold">{currency(row.amount_paise)}</span>
+                  <span className="shrink-0 text-xs font-bold text-[#eef4f1] tabular-nums">{currency(row.amount_paise)}</span>
                 </div>
               ))}
             </div>

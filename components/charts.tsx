@@ -1,10 +1,24 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { currency, dateLabel } from "@/lib/format";
 
-const grid = "#293136";
-const tick = "#7f8b88";
+const grid = "rgba(188, 214, 210, 0.08)";
+const tick = "#82918e";
 
 function MoneyTooltip({
   active,
@@ -12,17 +26,22 @@ function MoneyTooltip({
   label,
 }: {
   active?: boolean;
-  payload?: { value?: number; name?: string; color?: string; payload?: { date?: string; name?: string; share?: number } }[];
+  payload?: { value?: number; name?: string; color?: string; payload?: { date?: string; name?: string; share?: number; color?: string } }[];
   label?: string;
 }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-white/10 bg-[#0d1215] px-3 py-2.5 shadow-2xl">
-      <p className="mb-1 text-[10px] text-[#85918c]">{label ? (/^\d{4}-\d{2}-\d{2}$/.test(label) ? dateLabel(label) : label) : payload[0]?.payload?.name}</p>
+    <div className="rounded-xl border border-white/12 bg-[#0b1014]/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
+      <p className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#859490]">
+        {label ? (/^\d{4}-\d{2}-\d{2}$/.test(label) ? dateLabel(label) : label) : payload[0]?.payload?.name}
+      </p>
       {payload.map((item, i) => (
         <div key={i} className="flex items-center justify-between gap-5 text-xs">
-          <span style={{ color: item.color }}>{item.name ?? "Spending"}</span>
-          <span className="font-medium text-[#edf2ef]">
+          <span className="flex items-center gap-1.5 font-medium" style={{ color: item.color ?? item.payload?.color ?? "#89edc8" }}>
+            <i className="h-1.5 w-1.5 rounded-full" style={{ background: item.color ?? item.payload?.color ?? "#89edc8" }} />
+            {item.name ?? "Spending"}
+          </span>
+          <span className="font-semibold text-[#f1f6f3] tabular-nums">
             {currency(item.value ?? 0)}
             {typeof item.payload?.share === "number" ? ` (${item.payload.share.toFixed(1)}%)` : ""}
           </span>
@@ -39,7 +58,18 @@ export function DailyTrendChart({ data, height = 260 }: { data: DailyPoint[]; he
   return (
     <div style={{ height }} aria-label="Daily expenditure chart">
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={rows} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
+        <AreaChart data={rows} margin={{ top: 10, right: 10, bottom: 0, left: 0 }}>
+          <defs>
+            <linearGradient id="dailySpendStroke" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#7be1bc" />
+              <stop offset="100%" stopColor="#67c6f2" />
+            </linearGradient>
+            <linearGradient id="dailySpendFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor="#7be1bc" stopOpacity={0.32} />
+              <stop offset="55%" stopColor="#67c6f2" stopOpacity={0.09} />
+              <stop offset="95%" stopColor="#7be1bc" stopOpacity={0} />
+            </linearGradient>
+          </defs>
           <CartesianGrid stroke={grid} strokeDasharray="3 5" vertical={false} />
           <XAxis
             dataKey="date"
@@ -63,17 +93,18 @@ export function DailyTrendChart({ data, height = 260 }: { data: DailyPoint[]; he
             axisLine={false}
             width={50}
           />
-          <Tooltip content={<MoneyTooltip />} cursor={{ stroke: "#8bb4a5", strokeDasharray: "4 4" }} />
-          <Line
+          <Tooltip content={<MoneyTooltip />} cursor={{ stroke: "rgba(121, 228, 189, 0.45)", strokeDasharray: "4 4" }} />
+          <Area
             type="monotone"
             dataKey="amount_paise"
             name="Daily spend"
-            stroke="#7be1bc"
-            strokeWidth={2.4}
+            stroke="url(#dailySpendStroke)"
+            strokeWidth={2.5}
+            fill="url(#dailySpendFill)"
             dot={false}
-            activeDot={{ r: 4, fill: "#7be1bc", stroke: "#101519", strokeWidth: 2 }}
+            activeDot={{ r: 5, fill: "#8cf0cb", stroke: "#0c1115", strokeWidth: 2 }}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   );
@@ -107,15 +138,15 @@ export function CategoryPieChart({ data }: { data: CategoryPoint[] }) {
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <div className="space-y-2">
+      <div className="space-y-2.5">
         {enriched.slice(0, 6).map((item, i) => (
           <div key={i} className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 items-center gap-2 truncate text-xs text-[#aeb8b4]">
+            <span className="flex min-w-0 items-center gap-2 truncate text-xs text-[#b7c4bf]">
               <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: item.color }} />
               <span className="truncate">{item.name}</span>
             </span>
-            <span className="shrink-0 text-xs font-medium text-[#e1e8e4]">
-              {currency(item.total)} <span className="text-[10px] text-[#7c8883]">({item.share.toFixed(0)}%)</span>
+            <span className="shrink-0 text-xs font-semibold text-[#eaf1ed] tabular-nums">
+              {currency(item.total)} <span className="text-[10px] font-normal text-[#7f8d88]">({item.share.toFixed(0)}%)</span>
             </span>
           </div>
         ))}
@@ -142,8 +173,8 @@ export function CategoryBarChart({ data }: { data: CategoryPoint[] }) {
             axisLine={false}
             width={48}
           />
-          <Tooltip content={<MoneyTooltip />} />
-          <Bar dataKey="total" name="Total spend" radius={[5, 5, 0, 0]}>
+          <Tooltip content={<MoneyTooltip />} cursor={{ fill: "rgba(121, 228, 189, 0.06)", radius: 8 }} />
+          <Bar dataKey="total" name="Total spend" radius={[6, 6, 0, 0]} activeBar={{ fillOpacity: 0.9, stroke: "rgba(255,255,255,0.24)", strokeWidth: 1 }}>
             {data.map((item, i) => (
               <Cell key={i} fill={item.color} />
             ))}
@@ -171,10 +202,10 @@ export function BudgetCompareChart({ data }: { data: { label: string; budget: nu
             axisLine={false}
             width={48}
           />
-          <Tooltip content={<MoneyTooltip />} />
+          <Tooltip content={<MoneyTooltip />} cursor={{ fill: "rgba(121, 228, 189, 0.06)", radius: 8 }} />
           <Legend wrapperStyle={{ fontSize: 10, color: tick }} />
-          <Bar dataKey="budget" name="Budget" fill="#48525a" radius={[4, 4, 0, 0]} />
-          <Bar dataKey="actual" name="Actual" fill="#7be1bc" radius={[4, 4, 0, 0]} />
+          <Bar dataKey="budget" name="Budget" fill="#46535c" radius={[5, 5, 0, 0]} />
+          <Bar dataKey="actual" name="Actual" fill="#7be1bc" radius={[5, 5, 0, 0]} />
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -66,6 +66,22 @@ export function AppShell({
   const moreOpen = moreOpenPath === pathname;
   const searchOpen = searchOpenPath === pathname;
 
+  useEffect(() => {
+    const routes = [...nav, ...more].map((item) => item.href).filter((href) => href !== pathname);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      routes.forEach((href, index) => {
+        window.setTimeout(() => {
+          if (!cancelled) router.prefetch(href);
+        }, index * 120);
+      });
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [pathname, router]);
+
   const name = profile?.display_name?.trim() || profile?.email?.split("@")[0] || "Your account";
   const initials = name
     .split(/\s+/)
@@ -89,12 +105,19 @@ export function AppShell({
         href={item.href}
         aria-current={active ? "page" : undefined}
         title={compact ? item.label : undefined}
+        onMouseEnter={() => router.prefetch(item.href)}
+        onFocus={() => router.prefetch(item.href)}
         onClick={() => setMobileOpenPath(null)}
-        className={`group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] transition-colors ${
-          active ? "bg-[rgba(121,228,189,.10)] text-[#9ae9cc]" : "text-[#919ca3] hover:bg-white/[.035] hover:text-[#e2e9e5]"
+        className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all ${
+          active
+            ? "bg-gradient-to-r from-[#79e4bd]/16 via-[#79e4bd]/10 to-[#67c6f2]/8 text-[#a6f4d7] shadow-[inset_0_0_0_1px_rgba(121,228,189,.26)]"
+            : "text-[#94a3a3] hover:bg-white/[.045] hover:text-[#f0f6f3]"
         }`}
       >
-        <Icon size={17} strokeWidth={1.8} className="shrink-0" />
+        {active && !compact && (
+          <span aria-hidden="true" className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-[#8cf0cb] to-[#67c6f2]" />
+        )}
+        <Icon size={17} strokeWidth={active ? 2.15 : 1.75} className="shrink-0" />
         <span className={compact ? "sr-only" : ""}>{item.label}</span>
       </Link>
     );
@@ -126,7 +149,7 @@ export function AppShell({
           {!collapsed && (
             <button
               aria-label="Collapse navigation"
-              className="rounded-lg p-1.5 text-[#65716f] hover:bg-white/5 hover:text-white"
+              className="rounded-lg border border-white/[.14] bg-white/[.04] p-1.5 text-[#8ca09b] transition hover:border-[#79e4bd]/40 hover:bg-white/[.08] hover:text-white"
               onClick={() => setCollapsed(true)}
             >
               <ChevronLeft size={16} />
@@ -136,7 +159,7 @@ export function AppShell({
         {collapsed && (
           <button
             aria-label="Expand navigation"
-            className="mb-6 self-center rounded-lg p-1.5 text-[#65716f] hover:bg-white/5 hover:text-white"
+            className="mb-6 self-center rounded-lg border border-white/[.14] bg-white/[.04] p-1.5 text-[#8ca09b] transition hover:border-[#79e4bd]/40 hover:bg-white/[.08] hover:text-white"
             onClick={() => setCollapsed(false)}
           >
             <ChevronRight size={16} />
@@ -164,8 +187,8 @@ export function AppShell({
           </div>
           <form action={signOut}>
             <button
-              className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-xs text-[#828d90] hover:bg-white/[.035] hover:text-white ${
-                collapsed ? "justify-center" : ""
+              className={`btn btn-ghost w-full justify-start min-h-9 px-3 text-xs ${
+                collapsed ? "!justify-center !px-0" : ""
               }`}
               title={collapsed ? "Sign out" : undefined}
             >
@@ -190,7 +213,13 @@ export function AppShell({
               <Link href="/dashboard" className="truncate text-sm font-semibold tracking-wide text-[#e7eeeb] lg:hidden">
                 Vault<span className="text-[#81e4bf]">Vanish</span>
               </Link>
-              <p className="hidden text-xs text-[#7d898c] lg:block">Your money, seen clearly.</p>
+              <div className="hidden items-center gap-2 lg:flex">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#79e4bd]/22 bg-[#79e4bd]/[.08] px-2.5 py-1 text-[10px] font-semibold tracking-wider text-[#95ebd0]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#79e4bd]" />
+                  INR · IST
+                </span>
+                <p className="text-xs text-[#83928f]">Your money, seen clearly.</p>
+              </div>
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
@@ -209,14 +238,14 @@ export function AppShell({
                 type="button"
                 aria-label="Search expenses"
                 onClick={() => setSearchOpenPath((prev) => (prev === pathname ? null : pathname))}
-                className="rounded-lg p-2 text-[#9aa6a4] hover:bg-white/[.05] hover:text-white md:hidden"
+                className="rounded-xl border border-white/[.14] bg-white/[.04] p-2 text-[#9aa6a4] transition hover:border-[#79e4bd]/40 hover:bg-white/[.08] hover:text-white md:hidden"
               >
                 <Search size={17} />
               </button>
               <Link
                 href="/settings#notifications"
                 aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
-                className="relative rounded-lg p-2 text-[#9aa6a4] hover:bg-white/[.05] hover:text-white"
+                className="relative rounded-xl border border-white/[.14] bg-white/[.04] p-2 text-[#9aa6a4] transition hover:border-[#79e4bd]/40 hover:bg-white/[.08] hover:text-white"
               >
                 <Bell size={17} />
                 {unreadCount > 0 && (
@@ -307,7 +336,8 @@ export function AppShell({
             <Link
               href={item.href}
               key={item.href}
-              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] ${
+              onMouseEnter={() => router.prefetch(item.href)}
+              className={`flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] font-medium ${
                 active ? "text-[#94e8ca]" : "text-[#788480]"
               }`}
             >

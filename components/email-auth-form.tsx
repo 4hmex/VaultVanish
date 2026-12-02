@@ -120,7 +120,7 @@ export function EmailAuthForm({
               <button
                 type="button"
                 onClick={clearRememberedEmail}
-                className="inline-flex items-center gap-1 text-[11px] text-[#7edab8] hover:underline"
+                className="btn btn-xs"
               >
                 <X size={11} />
                 Switch account

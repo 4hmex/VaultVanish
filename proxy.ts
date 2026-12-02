@@ -4,11 +4,25 @@ import { normalizeAuthCookieOptions, REMEMBER_COOKIE } from "@/lib/supabase/cook
 
 const PRIVATE_PREFIXES = ["/dashboard", "/expenses", "/analytics", "/debts", "/budgets", "/predictions", "/goals", "/calendar", "/settings"];
 
+function hasSupabaseSessionCookie(request: NextRequest) {
+  return request.cookies.getAll().some((cookie) => cookie.name.startsWith("sb-") && cookie.name.includes("auth-token"));
+}
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
+  const pathname = request.nextUrl.pathname;
+  const isPrivate = PRIVATE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !key) return response;
+
+  if (!hasSupabaseSessionCookie(request)) {
+    if (isPrivate || pathname === "/") {
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    return response;
+  }
 
   const remember = request.cookies.get(REMEMBER_COOKIE)?.value !== "0";
   const supabase = createServerClient(url, key, {
@@ -24,33 +38,27 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  let isAuthenticated = false;
-  try {
-    const { data } = await supabase.auth.getUser();
-    isAuthenticated = Boolean(data.user);
-  } catch {
-    const { data } = await supabase.auth.getClaims();
-    isAuthenticated = Boolean(data?.claims);
-  }
-
-  const pathname = request.nextUrl.pathname;
-  const isPrivate = PRIVATE_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(`${prefix}/`));
+  // Read & refresh session locally if valid; authoritative getUser() verification happens once per request in requireAuth().
+  const { data } = await supabase.auth.getSession();
+  const isAuthenticated = Boolean(data.session?.user);
 
   if (!isAuthenticated && isPrivate) {
     const loginUrl = new URL("/login", request.url);
     const redirectResponse = NextResponse.redirect(loginUrl);
-    response.cookies.getAll().forEach(cookie => redirectResponse.cookies.set(cookie));
+    response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
     return redirectResponse;
   }
 
   if (isAuthenticated && (pathname === "/login" || pathname === "/")) {
     const dashboardUrl = new URL("/dashboard", request.url);
     const redirectResponse = NextResponse.redirect(dashboardUrl);
-    response.cookies.getAll().forEach(cookie => redirectResponse.cookies.set(cookie));
+    response.cookies.getAll().forEach((cookie) => redirectResponse.cookies.set(cookie));
     return redirectResponse;
   }
 
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"] };
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|offline.html|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+};
