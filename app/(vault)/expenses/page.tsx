@@ -84,17 +84,6 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
   const currentUrl = queryUrl(filtered, {});
   const hasFilters = Boolean(q || category || from || to || payment || min !== null || max !== null);
 
-  const withReceipts = expenses.filter((row) => Boolean(row.receipt_path));
-  const signed = withReceipts.length
-    ? await Promise.all(
-        withReceipts.map(async (row) => {
-          const { data } = await supabase.storage.from("receipts").createSignedUrl(row.receipt_path!, 300);
-          return [row.id, data?.signedUrl ?? null] as const;
-        }),
-      )
-    : [];
-  const receiptUrls: Record<string, string | null> = Object.fromEntries(signed);
-
   return (
     <>
       <PageHeading
@@ -244,7 +233,6 @@ export default async function ExpensesPage({ searchParams }: { searchParams: Pro
       <ExpensesView
         initialView={view}
         expenses={expenses}
-        receiptUrls={receiptUrls}
         filtered={filtered}
         currentUrl={currentUrl}
         hasFilters={hasFilters}

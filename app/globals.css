@@ -79,7 +79,7 @@
   .panel {
     border: 1px solid var(--line);
     background: linear-gradient(155deg, rgba(19, 27, 35, 0.88), rgba(11, 16, 22, 0.94));
-    backdrop-filter: blur(12px);
+    backdrop-filter: none;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.065),
       0 22px 52px -18px rgba(0, 0, 0, 0.55);
@@ -94,7 +94,7 @@
       radial-gradient(ellipse 80% 90% at 95% 0%, rgba(121, 228, 189, 0.14), transparent 60%),
       radial-gradient(ellipse 60% 70% at 0% 100%, rgba(56, 189, 248, 0.1), transparent 60%),
       linear-gradient(150deg, rgba(19, 32, 34, 0.92), rgba(11, 17, 23, 0.97));
-    backdrop-filter: blur(14px);
+    backdrop-filter: none;
     box-shadow:
       inset 0 1px 0 rgba(190, 250, 228, 0.12),
       0 24px 60px -20px rgba(45, 190, 145, 0.25);
@@ -150,6 +150,11 @@
       0 0 0 3px rgba(121, 228, 189, 0.11);
   }
 
+  .field:user-invalid,
+  .input-shell:has(input:user-invalid) {
+    border-color: rgba(242, 149, 141, 0.55);
+  }
+
   select.field {
     appearance: none;
     cursor: pointer;
@@ -196,6 +201,40 @@
     padding: 9px 12px;
     font-size: 13.5px;
     outline: none;
+  }
+
+  .date-input-shell {
+    position: relative;
+  }
+
+  .date-placeholder {
+    position: absolute;
+    z-index: 1;
+    left: 12px;
+    top: 50%;
+    max-width: calc(100% - 64px);
+    overflow: hidden;
+    color: #879590;
+    font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-size: 13px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  .date-empty {
+    color: transparent;
+    caret-color: var(--mint);
+  }
+
+  .date-empty::-webkit-datetime-edit {
+    visibility: hidden;
+  }
+
+  .date-input-shell:focus-within .date-placeholder {
+    color: #a6b3ad;
   }
 
   .input-shell-input::placeholder {
@@ -365,6 +404,15 @@
     overflow: hidden;
   }
 
+  .stat-glow::before {
+    position: absolute;
+    inset: 0 22% auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--stat-glow, var(--mint)) 75%, white), transparent);
+    content: "";
+    opacity: 0.7;
+  }
+
   .stat-glow::after {
     content: "";
     position: absolute;
@@ -408,6 +456,7 @@
       inset 0 1px 0 rgba(255, 255, 255, 0.08),
       0 20px 38px -16px color-mix(in srgb, var(--placard-accent, #79e4bd) 48%, transparent);
   }
+
 }
 
 @media (prefers-reduced-motion: reduce) {

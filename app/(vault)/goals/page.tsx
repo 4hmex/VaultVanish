@@ -46,7 +46,6 @@ export default async function GoalsPage({ searchParams }: { searchParams: Promis
     supabase.from("savings_goal_updates").select("goal_id,current_paise,recorded_at").eq("user_id", user.id).order("recorded_at"),
     supabase.from("recurring_expenses").select("*,categories(name,color)").eq("user_id", user.id).order("is_active", { ascending: false }).order("next_due_on"),
     supabase.from("categories").select("id,name").eq("user_id", user.id).eq("is_archived", false).order("name"),
-    supabase.rpc("refresh_personal_notifications"),
   ]);
 
   const goals = (goalsQuery.data ?? []) as Goal[];

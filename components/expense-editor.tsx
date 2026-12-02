@@ -147,7 +147,6 @@ export function ExpenseEditor({
 
         <form
           action={saveExpense}
-          encType="multipart/form-data"
           className="space-y-4 p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-7"
         >
           <FormCloseOnSuccess onDone={closeModal} />

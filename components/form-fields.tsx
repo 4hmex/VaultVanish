@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { CalendarDays, Clock3, Loader2 } from "lucide-react";
 
@@ -33,6 +33,8 @@ export function DateField({
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { shellClassName?: string }) {
   const ref = useRef<HTMLInputElement>(null);
+  const [hasDate, setHasDate] = useState(Boolean(props.value || props.defaultValue));
+  const isEmpty = props.value !== undefined ? !props.value : !hasDate;
 
   function openPicker() {
     const el = ref.current;
@@ -46,13 +48,22 @@ export function DateField({
   }
 
   return (
-    <div className={`input-shell ${shellClassName}`}>
+    <div className={`input-shell date-input-shell ${shellClassName}`}>
       <input
         ref={ref}
         {...props}
+        onChange={(event) => {
+          setHasDate(Boolean(event.currentTarget.value));
+          props.onChange?.(event);
+        }}
+        onClick={(event) => {
+          props.onClick?.(event);
+          openPicker();
+        }}
         type="date"
-        className={`input-shell-input picker-input tabular-nums ${className}`}
+        className={`input-shell-input picker-input tabular-nums ${isEmpty ? "date-empty" : ""} ${className}`}
       />
+      {isEmpty && <span aria-hidden="true" className="date-placeholder">Choose a date</span>}
       <button
         type="button"
         onClick={openPicker}

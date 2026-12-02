@@ -24,7 +24,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const [recentQuery, previousQuery, categoryQuery, budgetQuery, debtQuery, repaymentQuery] = await Promise.all([
     supabase
       .from("expenses")
-      .select("*, categories(id,name,color)")
+      .select("id,title,amount_paise,transaction_date,transaction_time,category_id,payment_method,description,categories(id,name,color)")
       .eq("user_id", user.id)
       .gte("transaction_date", combinedStart)
       .lte("transaction_date", today)
@@ -40,7 +40,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     supabase.from("budgets").select("*").eq("user_id", user.id).lte("start_date", today).gte("end_date", today),
     supabase.from("debts").select("id,direction,principal_paise,status").eq("user_id", user.id).eq("status", "open"),
     supabase.from("debt_repayments").select("debt_id,amount_paise").eq("user_id", user.id),
-    supabase.rpc("refresh_personal_notifications"),
   ]);
 
   const allRecent = (recentQuery.data ?? []) as unknown as ExpenseRow[];

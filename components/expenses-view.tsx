@@ -32,7 +32,6 @@ function SortLink({ values, sort, children }: { values: Record<string, string>; 
 export function ExpensesView({
   initialView,
   expenses,
-  receiptUrls,
   filtered,
   currentUrl,
   hasFilters,
@@ -44,7 +43,6 @@ export function ExpensesView({
 }: {
   initialView: "placards" | "list";
   expenses: ExpenseRow[];
-  receiptUrls: Record<string, string | null>;
   filtered: Record<string, string>;
   currentUrl: string;
   hasFilters: boolean;
@@ -149,7 +147,6 @@ export function ExpensesView({
               key={expense.id}
               expense={expense}
               index={index}
-              receiptUrl={receiptUrls[expense.id]}
               editHref={queryUrl(filtered, { edit: expense.id })}
               returnTo={currentUrl}
             />
@@ -215,10 +212,10 @@ export function ExpensesView({
                           Delete
                         </ConfirmButton>
                       </form>
-                      {receiptUrls[expense.id] && (
+                      {expense.receipt_path && (
                         <a
                           className="btn btn-ghost btn-xs"
-                          href={receiptUrls[expense.id]!}
+                          href={`/api/receipt?id=${encodeURIComponent(expense.id)}`}
                           target="_blank"
                           rel="noreferrer"
                         >
@@ -256,13 +253,11 @@ export function ExpensesView({
 function ExpensePlacard({
   expense,
   index,
-  receiptUrl,
   editHref,
   returnTo,
 }: {
   expense: ExpenseRow;
   index: number;
-  receiptUrl?: string | null;
   editHref: string;
   returnTo: string;
 }) {
@@ -317,9 +312,9 @@ function ExpensePlacard({
             </ConfirmButton>
           </form>
         </div>
-        {receiptUrl && (
+        {expense.receipt_path && (
           <a
-            href={receiptUrl}
+            href={`/api/receipt?id=${encodeURIComponent(expense.id)}`}
             target="_blank"
             rel="noreferrer"
             className="btn btn-ghost btn-xs"

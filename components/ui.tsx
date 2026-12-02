@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight, Inbox, Search } from "lucide-react";
-import { MotionSurface } from "@/components/motion-surface";
 
 const ACCENT_MAP = {
   mint: {
@@ -77,8 +76,8 @@ export function StatCard({
 }) {
   const palette = ACCENT_MAP[accent];
   return (
-    <MotionSurface className={`panel stat-glow min-w-0 p-4 sm:p-5 ${palette.border}`}>
-      <div style={{ "--stat-glow": palette.glow } as React.CSSProperties}>
+    <div className={`panel stat-glow min-w-0 p-4 sm:p-5 ${palette.border}`} style={{ "--stat-glow": palette.glow } as React.CSSProperties}>
+      <div>
         <div className="flex items-start justify-between gap-2">
           <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wider text-[#8e9e9a]">{label}</p>
           {icon && <span className={`shrink-0 rounded-xl border p-1.5 sm:p-2 ${palette.icon}`}>{icon}</span>}
@@ -100,7 +99,7 @@ export function StatCard({
           <span className="min-w-0">{sub}</span>
         </div>
       </div>
-    </MotionSurface>
+    </div>
   );
 }
 

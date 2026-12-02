@@ -20,7 +20,6 @@ export function AuthSessionKeeper() {
     const syncSession = () => {
       if (document.visibilityState === "visible") {
         client?.auth.startAutoRefresh();
-        client?.auth.getSession().catch(() => {});
       } else {
         client?.auth.stopAutoRefresh();
       }
@@ -34,13 +33,11 @@ export function AuthSessionKeeper() {
     });
 
     document.addEventListener("visibilitychange", syncSession);
-    window.addEventListener("focus", syncSession);
 
     return () => {
       client?.auth.stopAutoRefresh();
       subscription.unsubscribe();
       document.removeEventListener("visibilitychange", syncSession);
-      window.removeEventListener("focus", syncSession);
     };
   }, [router]);
 

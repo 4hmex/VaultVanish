@@ -42,22 +42,34 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
   const to = validDate(one(p.to));
 
   const [debtQuery, paymentQuery] = await Promise.all([
-    supabase.from("debts").select("*").eq("user_id", user.id).order("transaction_date", { ascending: false }),
-    supabase.from("debt_repayments").select("*").eq("user_id", user.id).order("repayment_date", { ascending: false }),
+    supabase.from("debts").select("id,direction,person_name,principal_paise,transaction_date,expected_repayment_date,notes,status").eq("user_id", user.id).order("transaction_date", { ascending: false }),
+    supabase.from("debt_repayments").select("id,debt_id,amount_paise,repayment_date,notes").eq("user_id", user.id).order("repayment_date", { ascending: false }),
   ]);
 
   const allDebts = (debtQuery.data ?? []) as Debt[];
   const repayments = (paymentQuery.data ?? []) as Repayment[];
   const paid = new Map<string, number>();
-  repayments.forEach((r) => paid.set(r.debt_id, (paid.get(r.debt_id) ?? 0) + Number(r.amount_paise)));
+  const repaymentsByDebt = new Map<string, Repayment[]>();
+  repayments.forEach((r) => {
+    paid.set(r.debt_id, (paid.get(r.debt_id) ?? 0) + Number(r.amount_paise));
+    const history = repaymentsByDebt.get(r.debt_id);
+    if (history) history.push(r);
+    else repaymentsByDebt.set(r.debt_id, [r]);
+  });
 
   const outstanding = (d: Debt) => Math.max(0, Number(d.principal_paise) - (paid.get(d.id) ?? 0));
   const lent = allDebts.filter((d) => d.direction === "lent");
   const borrowed = allDebts.filter((d) => d.direction === "borrowed");
   const lentOutstanding = lent.reduce((s, d) => s + outstanding(d), 0);
   const borrowedOutstanding = borrowed.reduce((s, d) => s + outstanding(d), 0);
-  const received = repayments.filter((r) => lent.some((d) => d.id === r.debt_id)).reduce((s, r) => s + Number(r.amount_paise), 0);
-  const made = repayments.filter((r) => borrowed.some((d) => d.id === r.debt_id)).reduce((s, r) => s + Number(r.amount_paise), 0);
+  const lentIds = new Set(lent.map((d) => d.id));
+  const borrowedIds = new Set(borrowed.map((d) => d.id));
+  let received = 0;
+  let made = 0;
+  repayments.forEach((r) => {
+    if (lentIds.has(r.debt_id)) received += Number(r.amount_paise);
+    if (borrowedIds.has(r.debt_id)) made += Number(r.amount_paise);
+  });
 
   const rows = allDebts.filter(
     (d) =>
@@ -85,6 +97,11 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
         action={<DebtEditor direction={direction} openOnMount={one(p.new) === "1"} />}
       />
       <Flash success={one(p.success)} error={one(p.error) || debtQuery.error?.message || paymentQuery.error?.message} />
+      {(debtQuery.error || paymentQuery.error) && (
+        <div role="alert" className="panel mb-4 border-[#f2958d]/25 p-4 text-sm text-[#f5aaa2]">
+          Some debt records could not be loaded. Refresh the page to try again.
+        </div>
+      )}
       {editing && <DebtEditor debt={editing} openOnMount />}
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -113,6 +130,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
       <div className="mt-5 flex gap-2 border-b border-white/[.08]">
         <Link
           href={`/debts?direction=lent${filterQuery ? `&${filterQuery}` : ""}`}
+          prefetch={direction !== "lent"}
           className={`border-b-2 px-3 py-3 text-xs font-semibold transition ${
             direction === "lent" ? "border-[#7fe3bf] text-[#a1ebcf]" : "border-transparent text-[#78837f] hover:text-white"
           }`}
@@ -121,6 +139,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
         </Link>
         <Link
           href={`/debts?direction=borrowed${filterQuery ? `&${filterQuery}` : ""}`}
+          prefetch={direction !== "borrowed"}
           className={`border-b-2 px-3 py-3 text-xs font-semibold transition ${
             direction === "borrowed" ? "border-[#7fe3bf] text-[#a1ebcf]" : "border-transparent text-[#78837f] hover:text-white"
           }`}
@@ -173,7 +192,7 @@ export default async function DebtsPage({ searchParams }: { searchParams: Promis
         <div className="space-y-3">
           {rows.map((debt) => {
             const remaining = outstanding(debt);
-            const paidForDebt = repayments.filter((r) => r.debt_id === debt.id);
+            const paidForDebt = repaymentsByDebt.get(debt.id) ?? [];
             const overdue = remaining > 0 && Boolean(debt.expected_repayment_date) && debt.expected_repayment_date! < today;
 
             return (

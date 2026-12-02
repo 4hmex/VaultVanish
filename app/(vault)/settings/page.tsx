@@ -77,7 +77,6 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   const [categoryQuery, notificationQuery] = await Promise.all([
     supabase.from("categories").select("*").eq("user_id", user.id).order("is_archived").order("name"),
     supabase.from("notifications").select("*").eq("user_id", user.id).order("created_at", { ascending: false }).limit(60),
-    supabase.rpc("refresh_personal_notifications"),
   ]);
   const categories = categoryQuery.data ?? [];
   const notifications = notificationQuery.data ?? [];

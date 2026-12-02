@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { signOut } from "@/app/actions";
 import { AuthSessionKeeper } from "@/components/auth-session-keeper";
-import { ExpenseEditor } from "@/components/expense-editor";
+import { QuickAddExpense } from "@/components/quick-add-expense";
 
 type Profile = { display_name?: string | null; email?: string | null; avatar_url?: string | null } | null;
 type Category = { id: string; name: string; color: string; is_archived?: boolean };
@@ -66,22 +66,6 @@ export function AppShell({
   const moreOpen = moreOpenPath === pathname;
   const searchOpen = searchOpenPath === pathname;
 
-  useEffect(() => {
-    const routes = [...nav, ...more].map((item) => item.href).filter((href) => href !== pathname);
-    let cancelled = false;
-    const timer = window.setTimeout(() => {
-      routes.forEach((href, index) => {
-        window.setTimeout(() => {
-          if (!cancelled) router.prefetch(href);
-        }, index * 120);
-      });
-    }, 350);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [pathname, router]);
-
   const name = profile?.display_name?.trim() || profile?.email?.split("@")[0] || "Your account";
   const initials = name
     .split(/\s+/)
@@ -103,10 +87,12 @@ export function AppShell({
       <Link
         key={item.href}
         href={item.href}
+        prefetch={false}
         aria-current={active ? "page" : undefined}
         title={compact ? item.label : undefined}
         onMouseEnter={() => router.prefetch(item.href)}
         onFocus={() => router.prefetch(item.href)}
+        onTouchStart={() => router.prefetch(item.href)}
         onClick={() => setMobileOpenPath(null)}
         className={`group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all ${
           active
@@ -335,8 +321,9 @@ export function AppShell({
           return (
             <Link
               href={item.href}
+              prefetch={false}
               key={item.href}
-              onMouseEnter={() => router.prefetch(item.href)}
+              onTouchStart={() => router.prefetch(item.href)}
               className={`flex min-h-12 flex-col items-center justify-center gap-1 text-[10px] font-medium ${
                 active ? "text-[#94e8ca]" : "text-[#788480]"
               }`}
@@ -389,7 +376,7 @@ export function AppShell({
         </div>
       </nav>
 
-      <ExpenseEditor categories={categories} returnTo={pathname || "/expenses"} floatingTrigger />
+      <QuickAddExpense categories={categories} returnTo={pathname || "/expenses"} />
     </div>
   );
 }
