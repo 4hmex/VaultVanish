@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256">
+  <defs>
+    
+    <linearGradient id="bgGlass" x1="12%" y1="6%" x2="88%" y2="96%">
+      <stop offset="0%" stop-color="#121214" />
+      <stop offset="52%" stop-color="#09090a" />
+      <stop offset="100%" stop-color="#030304" />
+    </linearGradient>
+
+    
+    <radialGradient id="topGlow" cx="24%" cy="14%" r="65%">
+      <stop offset="0%" stop-color="#a1a1aa" stop-opacity="0.09" />
+      <stop offset="55%" stop-color="#71717a" stop-opacity="0.02" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <radialGradient id="bottomGlow" cx="82%" cy="84%" r="55%">
+      <stop offset="0%" stop-color="#71717a" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#000000" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <linearGradient id="rimHighlight" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24" />
+      <stop offset="35%" stop-color="#a1a1aa" stop-opacity="0.05" />
+      <stop offset="75%" stop-color="#52525b" stop-opacity="0.03" />
+      <stop offset="100%" stop-color="#d4d4d8" stop-opacity="0.12" />
+    </linearGradient>
+
+    
+    <linearGradient id="elementGlass" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#18181b" stop-opacity="0.82" />
+      <stop offset="100%" stop-color="#09090b" stop-opacity="0.95" />
+    </linearGradient>
+
+    
+    <linearGradient id="glassStroke" x1="15%" y1="5%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="#e4e4e7" stop-opacity="0.84" />
+      <stop offset="55%" stop-color="#71717a" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#52525b" stop-opacity="0.32" />
+    </linearGradient>
+
+    
+    <linearGradient id="liquidSheen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.10" />
+      <stop offset="48%" stop-color="#ffffff" stop-opacity="0.01" />
+      <stop offset="52%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.03" />
+    </linearGradient>
+
+    
+    <filter id="glassShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#000000" flood-opacity="0.88" />
+    </filter>
+  </defs>
+
+  
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="url(#bgGlass)" />
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="url(#topGlow)" />
+  <rect x="0" y="0" width="100" height="100" rx="22" fill="url(#bottomGlow)" />
+
+  
+  <path d="M12 6h76a8 8 0 0 1 8 8v10c-22-7-48-7-76 0-6 1.5-11 3-16 5V14a8 8 0 0 1 8-8z" fill="#ffffff" opacity="0.025" />
+
+  
+  <rect x="1" y="1" width="98" height="98" rx="21" fill="none" stroke="url(#rimHighlight)" stroke-width="1.5" />
+
+  
+  <g fill="none" stroke="url(#glassStroke)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" filter="url(#glassShadow)">
+    
+    <rect x="8" y="10" width="56" height="72" rx="6" fill="url(#elementGlass)" />
+    <rect x="15" y="17" width="42" height="36" rx="3" fill="#060607" fill-opacity="0.72" />
+    <circle cx="26" cy="35" r="5.5" fill="#18181b" fill-opacity="0.75" />
+    <line x1="31.5" y1="35" x2="37" y2="35" />
+    <line x1="43" y1="26" x2="52" y2="26" />
+    <circle cx="44" cy="34" r="1.7" fill="#a1a1aa" stroke="none" />
+    <circle cx="51" cy="34" r="1.7" fill="#a1a1aa" stroke="none" />
+    <circle cx="44" cy="41" r="1.7" fill="#a1a1aa" stroke="none" />
+    <circle cx="51" cy="41" r="1.7" fill="#a1a1aa" stroke="none" />
+    <rect x="15" y="61" width="9" height="13" rx="2" fill="#060607" fill-opacity="0.65" />
+    <line x1="16" y1="82" x2="16" y2="89" />
+    <line x1="26" y1="82" x2="26" y2="89" />
+
+    
+    <rect x="36" y="75" width="20" height="7" rx="3" fill="url(#elementGlass)" />
+    <rect x="36" y="82" width="20" height="7" rx="3" fill="url(#elementGlass)" />
+    <rect x="42" y="68" width="18" height="7" rx="3" fill="url(#elementGlass)" />
+
+    
+    <path d="M68 42h20l-4 8H72l-4-8z" fill="url(#elementGlass)" />
+    <rect x="70" y="50" width="16" height="5" rx="2.5" fill="url(#elementGlass)" />
+    <path d="M70 55c-9 4-14 12-14 21 0 5 2 10 6 13h28c4-3 6-8 6-13 0-9-5-17-14-21z" fill="url(#elementGlass)" />
+
+    
+    <path d="M80 63h-3.5a3 3 0 0 0 0 6h3a3 3 0 0 1 0 6H76" stroke="#d4d4d8" />
+    <line x1="78" y1="61" x2="78" y2="77" stroke="#d4d4d8" />
+
+    
+    <line x1="6" y1="89" x2="94" y2="89" />
+  </g>
+
+  
+  <rect x="2" y="2" width="96" height="96" rx="20" fill="url(#liquidSheen)" pointer-events="none" />
+</svg>
